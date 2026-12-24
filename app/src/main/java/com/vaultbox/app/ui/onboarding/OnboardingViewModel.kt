@@ -2,60 +2,45 @@ package com.vaultbox.app.ui.onboarding
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.vaultbox.app.R
 import com.vaultbox.app.data.repository.ProjectRepository
 import com.vaultbox.app.data.repository.SettingsRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
-import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 
 @HiltViewModel
 class OnboardingViewModel @Inject constructor(
-    private val projectRepository: ProjectRepository,
-    private val settingsRepository: SettingsRepository
+    private val settings: SettingsRepository,
+    private val projects: ProjectRepository
 ) : ViewModel() {
 
-    data class Template(val index: Int, val nameRes: Int, val color: Long, val iconKey: String)
+    val onboardingDone: StateFlow<Boolean> = settings.onboardingDone
+        .stateIn(viewModelScope, SharingStarted.Eagerly, false)
 
-    private val _selectedTemplates = MutableStateFlow(TEMPLATES.toList())
-    val selectedTemplates = _selectedTemplates.asStateFlow()
-
-    fun toggleTemplate(index: Int) {
-        val current = _selectedTemplates.value.toMutableList()
-        val existing = current.firstOrNull { it.index == index }
-        if (existing != null) current.remove(existing) else current.add(TEMPLATES[index])
-        _selectedTemplates.value = current
+    init {
+        viewModelScope.launch { projects.ensureInbox("Входящие") }
     }
 
-    fun finish(onDone: () -> Unit) {
+    fun complete(selectedTemplates: List<TemplateProject>) {
         viewModelScope.launch {
-            _selectedTemplates.value.forEach { template ->
-                projectRepository.create(
-                    name = templateName(template.index),
-                    colorArgb = template.color,
-                    iconKey = template.iconKey
-                )
+            selectedTemplates.forEach { template ->
+                runCatching { projects.create(template.name, template.color, template.icon) }
             }
-            settingsRepository.setOnboardingDone(true)
-            onDone()
+            settings.setOnboardingDone(true)
         }
     }
 
-    private fun templateName(index: Int): String = when (index) {
-        0 -> "Kairema"
-        1 -> "Часы"
-        2 -> "Игра"
-        else -> "Другое"
-    }
+    data class TemplateProject(val name: String, val color: Long, val icon: String)
 
     companion object {
-        val TEMPLATES = listOf(
-            Template(0, R.string.tpl_kairema, 0xFF6C8CFF, "idea"),
-            Template(1, R.string.tpl_watch, 0xFF22D3EE, "watch"),
-            Template(2, R.string.tpl_game, 0xFFF5A524, "game"),
-            Template(3, R.string.tpl_other, 0xFF4CC38A, "folder")
+        val templates = listOf(
+            TemplateProject("Kairema", 0xFF3B6FF6, "watch"),
+            TemplateProject("Часы", 0xFF00A88F, "timer"),
+            TemplateProject("Игра", 0xFFE0A100, "sports_esports"),
+            TemplateProject("Другое", 0xFF8E5BF0, "lightbulb")
         )
     }
 }

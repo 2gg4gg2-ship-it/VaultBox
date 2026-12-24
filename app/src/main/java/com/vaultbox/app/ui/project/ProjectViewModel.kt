@@ -19,60 +19,92 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import javax.inject.Inject
+
+data class ProjectUiState(
+    val project: ProjectEntity? = null,
+    val folders: List<FolderEntity> = emptyList(),
+    val selectedFolderId: Long? = null,
+    val selectedIds: Set<Long> = emptySet()
+)
 
 @OptIn(ExperimentalCoroutinesApi::class)
 @HiltViewModel
 class ProjectViewModel @Inject constructor(
     savedStateHandle: SavedStateHandle,
     private val projectRepository: ProjectRepository,
-    private val ideaRepository: IdeaRepository,
-    @dagger.hilt.android.qualifiers.ApplicationContext private val context: android.content.Context
+    private val ideaRepository: IdeaRepository
 ) : ViewModel() {
 
-    val projectId: Long = savedStateHandle.get<Long>("projectId") ?: 1L
-    private val initialFolderId: Long? = savedStateHandle.get<Long>("folderId")?.takeIf { it > 0 }
+    private val projectId: Long = savedStateHandle.get<Long>("projectId") ?: 1L
+    private val selectedFolder = MutableStateFlow<Long?>(null)
+    private val selectedIds = MutableStateFlow<Set<Long>>(emptySet())
 
-    private val _folderId = MutableStateFlow(initialFolderId)
-    val folderId: StateFlow<Long?> = _folderId.asStateFlow()
+    val uiState: StateFlow<ProjectUiState> = combine(
+        projectRepository.observeById(projectId),
+        projectRepository.observeFolders(projectId),
+        selectedFolder,
+        selectedIds
+    ) { project, folders, folder, ids ->
+        ProjectUiState(project, folders, folder, ids)
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), ProjectUiState())
 
-    private val _query = MutableStateFlow<String?>(null)
-    private val _search = MutableStateFlow<String?>(null)
-
-    val project: StateFlow<ProjectEntity?> = projectRepository.observeById(projectId)
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
-
-    val folders: StateFlow<List<FolderEntity>> = projectRepository.observeFolders(projectId)
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
-
-    val ideas: Flow<PagingData<IdeaEntity>> = _folderId
-        .flatMapLatest { folder ->
-            Pager(
-                config = PagingConfig(pageSize = 30, prefetchDistance = 10, enablePlaceholders = false),
-                pagingSourceFactory = { ideaRepository.pagingByProject(projectId, folder, _search.value) }
-            ).flow
-        }
+    val ideas: Flow<PagingData<IdeaEntity>> = selectedFolder
+        .flatMapLatest { folderId -> Pager(
+            config = PagingConfig(pageSize = 30, enablePlaceholders = false),
+            pagingSourceFactory = { ideaRepository.pagingByFolder(projectId, folderId) }
+        ).flow }
         .cachedIn(viewModelScope)
 
-    fun openFolder(id: Long?) {
-        _folderId.value = id
-    }
+    private val _messages = MutableStateFlow<String?>(null)
+    val messages: StateFlow<String?> = _messages.asStateFlow()
 
-    fun addFolder(name: String) {
-        if (name.isBlank()) return
+    fun selectFolder(folderId: Long?) { selectedFolder.value = folderId }
+
+    fun createFolder(name: String) {
         viewModelScope.launch {
-            projectRepository.addFolder(projectId, _folderId.value, name)
+            projectRepository.createFolder(projectId, selectedFolder.value, name)
         }
     }
 
-    fun archiveIdea(id: Long) = viewModelScope.launch { ideaRepository.archive(id) }
-    fun pinIdea(id: Long, pinned: Boolean) = viewModelScope.launch { ideaRepository.setPinned(id, pinned) }
-    fun deleteIdea(id: Long) = viewModelScope.launch { ideaRepository.softDelete(id) }
-    fun retryPreview(id: Long) = viewModelScope.launch {
-        val idea = ideaRepository.getById(id) ?: return@launch
-        if (idea.url != null) com.vaultbox.app.data.worker.FetchPreviewWorker.enqueue(context, id)
+    fun toggleSelection(ideaId: Long) {
+        val current = selectedIds.value
+        selectedIds.value = if (ideaId in current) current - ideaId else current + ideaId
     }
+
+    fun clearSelection() { selectedIds.value = emptySet() }
+
+    fun archiveSelected(archived: Boolean = true) {
+        viewModelScope.launch {
+            ideaRepository.archive(selectedIds.value.toList(), archived)
+            selectedIds.value = emptySet()
+        }
+    }
+
+    fun deleteSelected() {
+        viewModelScope.launch {
+            ideaRepository.delete(selectedIds.value.toList())
+            selectedIds.value = emptySet()
+        }
+    }
+
+    fun statusSelected(status: String) {
+        viewModelScope.launch {
+            ideaRepository.setStatus(selectedIds.value.toList(), status)
+            selectedIds.value = emptySet()
+        }
+    }
+
+    fun moveSelected(targetProjectId: Long, folderId: Long? = null) {
+        viewModelScope.launch {
+            ideaRepository.move(selectedIds.value.toList(), targetProjectId, folderId)
+            selectedIds.value = emptySet()
+        }
+    }
+
+    fun consumeMessage() { _messages.value = null }
 }

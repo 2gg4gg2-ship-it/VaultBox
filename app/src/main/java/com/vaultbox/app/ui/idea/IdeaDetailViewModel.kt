@@ -1,66 +1,130 @@
 package com.vaultbox.app.ui.idea
 
-import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.vaultbox.app.data.local.entity.AttachmentEntity
 import com.vaultbox.app.data.local.entity.IdeaEntity
 import com.vaultbox.app.data.local.entity.TagEntity
 import com.vaultbox.app.data.repository.IdeaRepository
+import com.vaultbox.app.data.repository.ProjectRepository
+import com.vaultbox.app.data.worker.FetchPreviewWorker
 import dagger.hilt.android.lifecycle.HiltViewModel
-import kotlinx.coroutines.Job
-import kotlinx.coroutines.delay
+import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 
+@OptIn(FlowPreview::class)
 @HiltViewModel
 class IdeaDetailViewModel @Inject constructor(
-    savedStateHandle: SavedStateHandle,
-    private val repository: IdeaRepository
+    private val ideaRepository: IdeaRepository,
+    private val projectRepository: ProjectRepository
 ) : ViewModel() {
 
-    val ideaId: Long = savedStateHandle.get<Long>("ideaId") ?: 0L
+    private val editing = MutableStateFlow<IdeaEntity?>(null)
+    private val saving = MutableStateFlow(false)
+    private val tags = MutableStateFlow<List<TagEntity>>(emptyList())
 
-    val idea: StateFlow<IdeaEntity?> = repository.observeById(ideaId)
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+    val state: StateFlow<IdeaDetailUiState> = combine(
+        editing,
+        saving,
+        tags,
+        projectRepository.observeActive()
+    ) { idea, isSaving, tagList, projects ->
+        IdeaDetailUiState(
+            idea = idea,
+            saving = isSaving,
+            tags = tagList,
+            projects = projects
+        )
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), IdeaDetailUiState())
 
-    val tags: StateFlow<List<TagEntity>> = repository.observeTagsOfIdea(ideaId)
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
-
-    val attachments: StateFlow<List<AttachmentEntity>> = repository.observeAttachments(ideaId)
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
-
-    private val _savedIndicator = MutableStateFlow(true)
-    val savedIndicator: StateFlow<Boolean> = _savedIndicator.asStateFlow()
-
-    private var saveJob: Job? = null
-
-    fun onTitleChanged(value: String) = scheduleSave { it.copy(title = value) }
-    fun onNoteChanged(value: String) = scheduleSave { it.copy(note = value) }
-    fun onUrlChanged(value: String) = scheduleSave { it.copy(url = value.ifBlank { null }) }
-
-    private fun scheduleSave(transform: (IdeaEntity) -> IdeaEntity) {
-        val current = idea.value ?: return
-        _savedIndicator.value = false
-        val updated = transform(current)
-        saveJob?.cancel()
-        saveJob = viewModelScope.launch {
-            delay(500)
-            repository.update(updated)
-            _savedIndicator.value = true
+    init {
+        viewModelScope.launch {
+            editing.debounce(500).collect { idea ->
+                if (idea != null && idea.id > 0) save(idea)
+            }
         }
     }
 
-    fun archive() = viewModelScope.launch { repository.archive(ideaId) }
-    fun unarchive() = viewModelScope.launch { repository.unarchive(ideaId) }
-    fun delete() = viewModelScope.launch { repository.softDelete(ideaId) }
-    fun duplicate(onDone: (Long) -> Unit) = viewModelScope.launch {
-        repository.duplicate(ideaId)?.let(onDone)
+    fun load(ideaId: Long) {
+        if (ideaId <= 0) {
+            editing.value = IdeaEntity(projectId = 1L)
+            return
+        }
+        viewModelScope.launch {
+            val idea = ideaRepository.getById(ideaId)
+            if (idea != null) {
+                editing.value = idea
+                ideaRepository.observeTagsForIdea(ideaId).collect { tags.value = it }
+            }
+        }
     }
-    fun markOpened() = viewModelScope.launch { repository.markOpened(ideaId) }
+
+    fun edit(transform: (IdeaEntity) -> IdeaEntity) {
+        val current = editing.value ?: return
+        val updated = transform(current)
+        editing.value = updated
+        saving.value = true
+        if (updated.id > 0) {
+            viewModelScope.launch { save(updated) }
+        }
+    }
+
+    private suspend fun save(idea: IdeaEntity) {
+        runCatching { ideaRepository.updateIdea(idea) }
+        saving.value = false
+    }
+
+    fun saveNew(onCreated: (Long) -> Unit) {
+        val idea = editing.value ?: return
+        viewModelScope.launch {
+            val id = ideaRepository.saveIdea(idea)
+            if (idea.url != null) FetchPreviewWorker.enqueue(contextRef, id, idea.url)
+            onCreated(id)
+        }
+    }
+
+    private lateinit var contextRef: android.content.Context
+
+    fun attach(context: android.content.Context) { contextRef = context.applicationContext }
+
+    fun delete() {
+        val idea = editing.value ?: return
+        if (idea.id <= 0) return
+        viewModelScope.launch { ideaRepository.delete(listOf(idea.id)) }
+    }
+
+    fun archive() {
+        val idea = editing.value ?: return
+        if (idea.id <= 0) return
+        viewModelScope.launch { ideaRepository.archive(listOf(idea.id), true) }
+    }
+
+    fun duplicate(onCreated: (Long) -> Unit) {
+        val idea = editing.value ?: return
+        if (idea.id <= 0) return
+        viewModelScope.launch { onCreated(ideaRepository.duplicate(idea)) }
+    }
+
+    fun addTag(name: String) {
+        val idea = editing.value ?: return
+        if (name.isBlank()) return
+        val current = tags.value.map { it.name }
+        viewModelScope.launch {
+            if (idea.id > 0) ideaRepository.setTags(idea.id, current + name)
+        }
+    }
 }
+
+data class IdeaDetailUiState(
+    val idea: IdeaEntity? = null,
+    val saving: Boolean = false,
+    val tags: List<TagEntity> = emptyList(),
+    val projects: List<com.vaultbox.app.data.local.entity.ProjectEntity> = emptyList()
+)

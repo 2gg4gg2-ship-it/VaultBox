@@ -3,23 +3,15 @@ package com.vaultbox.app.data.local.dao
 import androidx.paging.PagingSource
 import androidx.room.Dao
 import androidx.room.Insert
-import androidx.room.OnConflictStrategy
 import androidx.room.Query
-import androidx.room.RawQuery
-import androidx.room.Transaction
 import androidx.room.Update
-import androidx.sqlite.db.SupportSQLiteQuery
-import com.vaultbox.app.data.local.entity.AttachmentEntity
 import com.vaultbox.app.data.local.entity.IdeaEntity
-import com.vaultbox.app.data.local.entity.IdeaFtsEntity
-import com.vaultbox.app.data.local.entity.IdeaTagEntity
-import com.vaultbox.app.data.local.entity.TagEntity
 import kotlinx.coroutines.flow.Flow
 
 @Dao
 interface IdeaDao {
 
-    @Insert(onConflict = OnConflictStrategy.ABORT)
+    @Insert
     suspend fun insert(idea: IdeaEntity): Long
 
     @Update
@@ -31,140 +23,101 @@ interface IdeaDao {
     @Query("SELECT * FROM ideas WHERE id = :id")
     suspend fun getById(id: Long): IdeaEntity?
 
-    @Query("SELECT * FROM ideas WHERE normalizedUrl = :url AND deletedAt IS NULL LIMIT 1")
-    suspend fun findByNormalizedUrl(url: String): IdeaEntity?
-
-    @Query("SELECT * FROM ideas WHERE normalizedUrl = :url AND deletedAt IS NULL LIMIT 1")
-    fun observeByNormalizedUrl(url: String): Flow<IdeaEntity?>
-
-    @Query("SELECT * FROM ideas WHERE deletedAt IS NULL AND isArchived = 0 ORDER BY createdAt DESC LIMIT :limit")
-    fun observeRecent(limit: Int = 10): Flow<List<IdeaEntity>>
-
-    @Query("SELECT COUNT(*) FROM ideas WHERE deletedAt IS NULL")
-    fun observeTotalCount(): Flow<Int>
-
-    @Query("SELECT COUNT(*) FROM ideas WHERE projectId = :projectId AND deletedAt IS NULL AND isArchived = 0")
-    fun observeProjectCount(projectId: Long): Flow<Int>
+    @Query("SELECT * FROM ideas WHERE normalizedUrl = :url AND deletedAt IS NULL LIMIT 5")
+    suspend fun findByNormalizedUrl(url: String): List<IdeaEntity>
 
     @Query(
-        """
-        SELECT i.* FROM ideas i
-        WHERE i.deletedAt IS NULL AND i.isArchived = 0
-          AND i.projectId = :projectId
-          AND ((:folderId IS NULL AND i.folderId IS NULL) OR i.folderId = :folderId)
-          AND (:search IS NULL OR i.id IN (SELECT rowid FROM ideas_fts WHERE ideas_fts MATCH :search))
-        ORDER BY i.isPinned DESC, i.createdAt DESC
-        """
+        "SELECT * FROM ideas WHERE projectId = :projectId AND deletedAt IS NULL AND isArchived = 0 " +
+            "AND ((:folderId IS NULL AND folderId IS NULL) OR folderId = :folderId) " +
+            "ORDER BY isPinned DESC, createdAt DESC"
     )
-    fun pagingByProject(projectId: Long, folderId: Long?, search: String?): PagingSource<Int, IdeaEntity>
+    fun pagingByFolder(projectId: Long, folderId: Long?): PagingSource<Int, IdeaEntity>
 
-    @RawQuery(observedEntities = [IdeaEntity::class])
-    fun pagingRaw(query: SupportSQLiteQuery): PagingSource<Int, IdeaEntity>
+    @Query(
+        "SELECT * FROM ideas WHERE projectId = :projectId AND deletedAt IS NULL AND isArchived = 0 " +
+            "ORDER BY isPinned DESC, createdAt DESC"
+    )
+    fun pagingByProject(projectId: Long): PagingSource<Int, IdeaEntity>
 
-    @Query("UPDATE ideas SET deletedAt = :now, updatedAt = :now WHERE id = :id")
-    suspend fun softDelete(id: Long, now: Long)
+    @Query("SELECT * FROM ideas WHERE deletedAt IS NULL AND isArchived = 0 ORDER BY createdAt DESC LIMIT :limit")
+    fun observeRecent(limit: Int = 20): Flow<List<IdeaEntity>>
 
-    @Query("UPDATE ideas SET deletedAt = NULL, updatedAt = :now WHERE id = :id")
-    suspend fun restore(id: Long, now: Long)
-
-    @Query("DELETE FROM ideas WHERE id = :id")
-    suspend fun hardDelete(id: Long)
-
-    @Query("DELETE FROM ideas WHERE deletedAt IS NOT NULL AND deletedAt < :before")
-    suspend fun purgeTrash(before: Long)
+    @Query("SELECT * FROM ideas WHERE isArchived = 1 AND deletedAt IS NULL ORDER BY updatedAt DESC")
+    fun observeArchive(): Flow<List<IdeaEntity>>
 
     @Query("SELECT * FROM ideas WHERE deletedAt IS NOT NULL ORDER BY deletedAt DESC")
     fun observeTrash(): Flow<List<IdeaEntity>>
 
-    @Query("SELECT * FROM ideas WHERE deletedAt IS NULL AND isArchived = 1 ORDER BY updatedAt DESC")
-    fun observeArchived(): Flow<List<IdeaEntity>>
+    @Query("SELECT * FROM ideas WHERE isPinned = 1 AND deletedAt IS NULL AND isArchived = 0 ORDER BY updatedAt DESC")
+    fun observePinned(): Flow<List<IdeaEntity>>
 
-    @Query("UPDATE ideas SET isArchived = 1, updatedAt = :now WHERE id = :id")
-    suspend fun archive(id: Long, now: Long)
+    @Query("SELECT * FROM ideas WHERE id IN (:ids) AND deletedAt IS NULL ORDER BY createdAt DESC")
+    fun observeByIds(ids: List<Long>): Flow<List<IdeaEntity>>
 
-    @Query("UPDATE ideas SET isArchived = 0, updatedAt = :now WHERE id = :id")
-    suspend fun unarchive(id: Long, now: Long)
+    @Query("SELECT * FROM ideas WHERE id IN (:ids) AND deletedAt IS NULL ORDER BY createdAt DESC")
+    suspend fun getByIds(ids: List<Long>): List<IdeaEntity>
 
-    @Query("UPDATE ideas SET isPinned = :pinned, updatedAt = :now WHERE id = :id")
-    suspend fun setPinned(id: Long, pinned: Boolean, now: Long)
+    @Query("UPDATE ideas SET isArchived = :archived, updatedAt = :now WHERE id IN (:ids)")
+    suspend fun setArchived(ids: List<Long>, archived: Boolean, now: Long)
 
-    @Query("UPDATE ideas SET previewStatus = :status, sourceTitle = COALESCE(:title, sourceTitle), sourceAuthor = COALESCE(:author, sourceAuthor), thumbnailPath = COALESCE(:thumb, thumbnailPath), updatedAt = :now WHERE id = :id")
-    suspend fun updatePreview(id: Long, status: String, title: String?, author: String?, thumb: String?, now: Long)
+    @Query("UPDATE ideas SET deletedAt = :now, updatedAt = :now WHERE id IN (:ids)")
+    suspend fun softDelete(ids: List<Long>, now: Long)
 
-    @Query("UPDATE ideas SET openedAt = :now WHERE id = :id")
-    suspend fun markOpened(id: Long, now: Long)
+    @Query("UPDATE ideas SET deletedAt = NULL, updatedAt = :now WHERE id IN (:ids)")
+    suspend fun restore(ids: List<Long>, now: Long)
 
-    @Query("SELECT * FROM ideas WHERE deletedAt IS NULL AND isArchived = 0 ORDER BY createdAt DESC")
-    suspend fun getAllActive(): List<IdeaEntity>
+    @Query("DELETE FROM ideas WHERE id IN (:ids)")
+    suspend fun deleteForever(ids: List<Long>)
 
-    @Query("SELECT * FROM ideas")
-    suspend fun getAll(): List<IdeaEntity>
+    @Query("DELETE FROM ideas WHERE deletedAt IS NOT NULL AND deletedAt < :before")
+    suspend fun purgeTrashOlderThan(before: Long)
 
-    @Query("SELECT * FROM ideas WHERE projectId = :projectId AND deletedAt IS NULL AND isArchived = 0 ORDER BY createdAt DESC")
-    suspend fun getByProject(projectId: Long): List<IdeaEntity>
+    @Query("DELETE FROM ideas WHERE deletedAt IS NOT NULL")
+    suspend fun emptyTrash()
 
-    @Insert(onConflict = OnConflictStrategy.REPLACE)
-    suspend fun insertAll(ideas: List<IdeaEntity>)
+    @Query("UPDATE ideas SET projectId = :projectId, folderId = :folderId, updatedAt = :now WHERE id IN (:ids)")
+    suspend fun move(ids: List<Long>, projectId: Long, folderId: Long?, now: Long)
 
-    @Insert(onConflict = OnConflictStrategy.IGNORE)
-    suspend fun insertTag(tag: TagEntity): Long
+    @Query("UPDATE ideas SET status = :status, updatedAt = :now WHERE id IN (:ids)")
+    suspend fun setStatus(ids: List<Long>, status: String, now: Long)
 
-    @Query("SELECT * FROM tags WHERE name = :name COLLATE NOCASE LIMIT 1")
-    suspend fun findTag(name: String): TagEntity?
-
-    @Query("SELECT * FROM tags ORDER BY name ASC")
-    fun observeTags(): Flow<List<TagEntity>>
-
-    @Query("SELECT t.* FROM tags t INNER JOIN idea_tags it ON it.tagId = t.id WHERE it.ideaId = :ideaId ORDER BY t.name ASC")
-    fun observeTagsOfIdea(ideaId: Long): Flow<List<TagEntity>>
-
-    @Query("SELECT t.* FROM tags t INNER JOIN idea_tags it ON it.tagId = t.id WHERE it.ideaId = :ideaId")
-    suspend fun getTagsOfIdea(ideaId: Long): List<TagEntity>
+    @Query("UPDATE ideas SET previewStatus = :status, updatedAt = :now WHERE id = :id")
+    suspend fun setPreviewStatus(id: Long, status: String, now: Long)
 
     @Query(
-        """
-        SELECT t.* FROM tags t
-        INNER JOIN idea_tags it ON it.tagId = t.id
-        INNER JOIN ideas i ON i.id = it.ideaId
-        WHERE i.deletedAt IS NULL
-        GROUP BY t.id ORDER BY COUNT(it.ideaId) DESC LIMIT :limit
-        """
+        "UPDATE ideas SET thumbnailPath = :thumb, previewStatus = 'OK', sourceTitle = COALESCE(:title, sourceTitle), " +
+            "sourceAuthor = COALESCE(:author, sourceAuthor), " +
+            "title = CASE WHEN title = '' THEN COALESCE(:title, '') ELSE title END, updatedAt = :now WHERE id = :id"
     )
-    fun observeRecentTags(limit: Int = 12): Flow<List<TagEntity>>
+    suspend fun applyPreview(id: Long, thumb: String?, title: String?, author: String?, now: Long)
 
-    @Insert(onConflict = OnConflictStrategy.IGNORE)
-    suspend fun linkTag(link: IdeaTagEntity)
+    @Query("SELECT * FROM ideas WHERE previewStatus = 'PENDING' AND deletedAt IS NULL AND url IS NOT NULL")
+    suspend fun pendingPreview(): List<IdeaEntity>
 
-    @Query("DELETE FROM idea_tags WHERE ideaId = :ideaId")
-    suspend fun clearTags(ideaId: Long)
+    @Query("SELECT COUNT(*) FROM ideas WHERE deletedAt IS NULL")
+    suspend fun countActive(): Int
 
-    @Insert(onConflict = OnConflictStrategy.REPLACE)
-    suspend fun upsertFts(fts: IdeaFtsEntity)
+    @Query("SELECT id FROM ideas WHERE projectId = :projectId")
+    suspend fun ideasOfProject(projectId: Long): List<Long>
 
-    @Query("DELETE FROM ideas_fts WHERE rowid = :ideaId")
-    suspend fun deleteFts(ideaId: Long)
+    @Query("SELECT id FROM ideas WHERE deletedAt IS NOT NULL")
+    suspend fun observeTrashSnapshot(): List<Long>
 
-    @Query("SELECT rowid FROM ideas_fts WHERE ideas_fts MATCH :query LIMIT 200")
-    suspend fun searchIds(query: String): List<Long>
+    @Query("SELECT * FROM ideas WHERE deletedAt IS NULL ORDER BY createdAt DESC")
+    suspend fun allActive(): List<IdeaEntity>
 
-    @Query("SELECT * FROM attachments WHERE ideaId = :ideaId ORDER BY createdAt ASC")
-    fun observeAttachments(ideaId: Long): Flow<List<AttachmentEntity>>
+    @Query("SELECT * FROM ideas WHERE deletedAt IS NULL AND projectId = :projectId ORDER BY createdAt DESC")
+    suspend fun activeOfProject(projectId: Long): List<IdeaEntity>
 
-    @Query("SELECT * FROM attachments WHERE ideaId = :ideaId ORDER BY createdAt ASC")
-    suspend fun getAttachments(ideaId: Long): List<AttachmentEntity>
+    @Query("SELECT * FROM ideas WHERE deletedAt IS NULL AND normalizedUrl = :url LIMIT 1")
+    suspend fun findByUrlOnce(url: String): IdeaEntity?
 
     @Insert
-    suspend fun insertAttachment(attachment: AttachmentEntity): Long
+    suspend fun insertAttachment(attachment: com.vaultbox.app.data.local.entity.AttachmentEntity): Long
+
+    @Query("SELECT * FROM attachments WHERE ideaId = :ideaId ORDER BY createdAt ASC")
+    fun observeAttachments(ideaId: Long): Flow<List<com.vaultbox.app.data.local.entity.AttachmentEntity>>
 
     @Query("DELETE FROM attachments WHERE id = :id")
     suspend fun deleteAttachment(id: Long)
-
-    @Insert(onConflict = OnConflictStrategy.REPLACE)
-    suspend fun insertLinks(links: List<com.vaultbox.app.data.local.entity.IdeaLinkEntity>)
-
-    @Transaction
-    suspend fun setTagsForIdea(ideaId: Long, tagIds: List<Long>) {
-        clearTags(ideaId)
-        tagIds.forEach { linkTag(IdeaTagEntity(ideaId, it)) }
-    }
 }

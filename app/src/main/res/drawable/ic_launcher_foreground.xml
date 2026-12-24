@@ -4,23 +4,27 @@
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
+
     <!-- искра над сейфом -->
     <path
-        android:fillColor="#FFD166"
-        android:pathData="M54,19 L56.4,27.6 L65,30 L56.4,32.4 L54,41 L51.6,32.4 L43,30 L51.6,27.6 Z" />
+        android:fillColor="#FFFFD24A"
+        android:pathData="M54,24 L57.4,33.6 L67,37 L57.4,40.4 L54,50 L50.6,40.4 L41,37 L50.6,33.6 Z" />
+
     <!-- корпус сейфа -->
     <path
-        android:fillColor="#6C8CFF"
-        android:pathData="M37,45 L71,45 A7,7 0 0 1 78,52 L78,75 A7,7 0 0 1 71,82 L37,82 A7,7 0 0 1 30,75 L30,52 A7,7 0 0 1 37,45 Z" />
-    <!-- крышка -->
+        android:fillColor="#FF3B6FF6"
+        android:pathData="M36,46 H72 A8,8 0 0 1 80,54 V70 A8,8 0 0 1 72,78 H36 A8,8 0 0 1 28,70 V54 A8,8 0 0 1 36,46 Z" />
+
+    <!-- верхняя кромка -->
     <path
-        android:fillColor="#8FA8FF"
-        android:pathData="M37,45 L71,45 A7,7 0 0 1 78,52 L78,56 L30,56 L30,52 A7,7 0 0 1 37,45 Z" />
-    <!-- ручка-замок -->
+        android:fillColor="#FF2350C8"
+        android:pathData="M30,56 H78 V61 H30 Z" />
+
+    <!-- замок -->
     <path
-        android:fillColor="#141821"
-        android:pathData="M54,61 A7,7 0 1 1 54,75 A7,7 0 1 1 54,61 Z" />
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M51,64 H57 V72 H51 Z" />
     <path
-        android:fillColor="#FFD166"
-        android:pathData="M54,64.5 A3.5,3.5 0 1 1 54,71.5 A3.5,3.5 0 1 1 54,64.5 Z" />
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M54,68 m-3.5,0 a3.5,3.5 0 1 0 7,0 a3.5,3.5 0 1 0 -7,0" />
 </vector>

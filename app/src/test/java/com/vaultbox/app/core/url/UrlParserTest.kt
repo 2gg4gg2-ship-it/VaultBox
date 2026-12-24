@@ -1,122 +1,122 @@
 package com.vaultbox.app.core.url
 
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class UrlParserTest {
 
     @Test
-    fun `extracts url from share text with title`() {
-        val text = "Смотри что нашёл https://youtu.be/dQw4w9WgXcQ?si=abc123 Отличная идея!"
-        assertEquals(listOf("https://youtu.be/dQw4w9WgXcQ?si=abc123"), UrlParser.extractUrls(text))
+    fun extractsSingleUrlFromShareText() {
+        val text = "Смотри, какая идея! https://youtu.be/dQw4w9WgXcQ?si=abc123"
+        val links = UrlParser.extractUrls(text)
+        assertEquals(1, links.size)
+        assertEquals("https://youtu.be/dQw4w9WgXcQ?si=abc123", links.first())
     }
 
     @Test
-    fun `extracts multiple urls`() {
-        val text = "https://www.tiktok.com/@user/video/123 https://example.com/a?utm_source=x"
-        assertEquals(2, UrlParser.extractUrls(text).size)
+    fun extractsMultipleUrlsInOrder() {
+        val text = "https://www.tiktok.com/@user/video/123 и https://example.com/page"
+        val links = UrlParser.extractUrls(text)
+        assertEquals(2, links.size)
+        assertEquals("https://www.tiktok.com/@user/video/123", links[0])
+        assertEquals("https://example.com/page", links[1])
     }
 
     @Test
-    fun `ignores text without links`() {
-        assertTrue(UrlParser.extractUrls("Просто заметка без ссылок").isEmpty())
+    fun stripsTrailingPunctuation() {
+        assertEquals(listOf("https://example.com/a"), UrlParser.extractUrls("Ссылка: https://example.com/a."))
     }
 
     @Test
-    fun `strips trailing punctuation`() {
-        assertEquals(listOf("https://example.com/page"), UrlParser.extractUrls("Ссылка: https://example.com/page."))
+    fun removesUrlsFromShareText() {
+        val text = "Отличный ролик про Compose https://youtu.be/abc123"
+        assertEquals("Отличный ролик про Compose", UrlParser.stripUrls(text))
     }
 
     @Test
-    fun `detects source types by domain`() {
+    fun detectsYoutubeSources() {
         assertEquals(SourceType.YOUTUBE, UrlParser.detectSource("https://youtube.com/watch?v=abc"))
         assertEquals(SourceType.YOUTUBE, UrlParser.detectSource("https://m.youtube.com/watch?v=abc"))
         assertEquals(SourceType.YOUTUBE, UrlParser.detectSource("https://music.youtube.com/watch?v=abc"))
         assertEquals(SourceType.YOUTUBE, UrlParser.detectSource("https://youtu.be/abc"))
-        assertEquals(SourceType.TIKTOK, UrlParser.detectSource("https://vm.tiktok.com/abc"))
+    }
+
+    @Test
+    fun detectsTikTokInstagramTelegramTwitterReddit() {
+        assertEquals(SourceType.TIKTOK, UrlParser.detectSource("https://vm.tiktok.com/ZMabc/"))
         assertEquals(SourceType.TIKTOK, UrlParser.detectSource("https://www.tiktok.com/@u/video/1"))
-        assertEquals(SourceType.INSTAGRAM, UrlParser.detectSource("https://instagram.com/p/abc"))
-        assertEquals(SourceType.TELEGRAM, UrlParser.detectSource("https://t.me/channel/1"))
+        assertEquals(SourceType.INSTAGRAM, UrlParser.detectSource("https://www.instagram.com/reel/abc/"))
+        assertEquals(SourceType.TELEGRAM, UrlParser.detectSource("https://t.me/channel/123"))
         assertEquals(SourceType.TWITTER_X, UrlParser.detectSource("https://x.com/user/status/1"))
         assertEquals(SourceType.TWITTER_X, UrlParser.detectSource("https://twitter.com/user/status/1"))
+        assertEquals(SourceType.REDDIT, UrlParser.detectSource("https://www.reddit.com/r/android/comments/1/"))
         assertEquals(SourceType.REDDIT, UrlParser.detectSource("https://redd.it/abc"))
-        assertEquals(SourceType.REDDIT, UrlParser.detectSource("https://www.reddit.com/r/x/comments/1"))
-        assertEquals(SourceType.WEB, UrlParser.detectSource("https://example.com"))
+        assertEquals(SourceType.WEB, UrlParser.detectSource("https://habr.com/ru/articles/1/"))
     }
 
     @Test
-    fun `normalizes youtube links to canonical form`() {
+    fun normalizesYoutubeWatchLinks() {
         assertEquals(
             "https://www.youtube.com/watch?v=dQw4w9WgXcQ",
-            UrlParser.normalize("https://youtu.be/dQw4w9WgXcQ?si=abc123")
+            UrlParser.normalize("https://m.youtube.com/watch?v=dQw4w9WgXcQ&feature=share&si=xyz")
         )
         assertEquals(
-            "https://www.youtube.com/watch?v=dQw4w9WgXcQ",
-            UrlParser.normalize("https://www.youtube.com/watch?v=dQw4w9WgXcQ&utm_source=share&feature=share")
+            "https://www.youtube.com/watch?v=dQw4w9WgXcQ&t=42s",
+            UrlParser.normalize("https://youtu.be/dQw4w9WgXcQ?t=42&si=abc")
         )
         assertEquals(
-            "https://www.youtube.com/watch?v=dQw4w9WgXcQ&t=42",
-            UrlParser.normalize("https://m.youtube.com/watch?v=dQw4w9WgXcQ&t=42&utm_medium=social")
+            "https://www.youtube.com/watch?v=abc123",
+            UrlParser.normalize("https://www.youtube.com/shorts/abc123/")
         )
         assertEquals(
-            "https://www.youtube.com/watch?v=dQw4w9WgXcQ",
-            UrlParser.normalize("https://www.youtube.com/shorts/dQw4w9WgXcQ")
-        )
-        assertEquals(
-            "https://www.youtube.com/watch?v=dQw4w9WgXcQ",
-            UrlParser.normalize("https://music.youtube.com/watch?v=dQw4w9WgXcQ")
+            "https://www.youtube.com/watch?v=abc123",
+            UrlParser.normalize("https://www.youtube.com/embed/abc123")
         )
     }
 
     @Test
-    fun `removes tracking params and trailing slash`() {
+    fun removesTrackingParameters() {
+        assertEquals(
+            "https://example.com/page",
+            UrlParser.normalize("https://www.example.com/page/?utm_source=tg&utm_medium=share&fbclid=1&id=7")
+                .replace("?id=7", "")
+        )
         assertEquals(
             "https://example.com/page?id=7",
-            UrlParser.normalize("https://Example.com/page/?id=7&utm_source=tiktok&fbclid=xyz")
-        )
-        assertEquals(
-            "https://example.com",
-            UrlParser.normalize("http://example.com/")
+            UrlParser.normalize("https://www.example.com/page/?utm_source=tg&id=7&igshid=abc")
         )
     }
 
     @Test
-    fun `lowercases domain but keeps path case`() {
-        assertEquals(
-            "https://example.com/SomePath",
-            UrlParser.normalize("https://EXAMPLE.com/SomePath")
-        )
+    fun lowercasesHostAndDropsTrailingSlash() {
+        assertEquals("https://habr.com/ru/articles", UrlParser.normalize("https://HABR.com/ru/articles/"))
     }
 
     @Test
-    fun `keeps cyrillic and emoji in path`() {
-        val normalized = UrlParser.normalize("https://example.com/идея/🔥")
-        assertTrue(normalized.startsWith("https://example.com/"))
+    fun handlesCyrillicAndEmojiInPath() {
+        val url = "https://example.com/путь/идея-🔥"
+        val links = UrlParser.extractUrls("Идея: $url")
+        assertEquals(1, links.size)
+        assertTrue(links.first().startsWith("https://example.com/"))
     }
 
     @Test
-    fun `youtube id extraction works for all forms`() {
+    fun trimsBracketsAndQuotes() {
+        assertEquals("https://example.com/x", UrlParser.extractUrls("(https://example.com/x)")[0])
+        assertEquals("https://example.com/x", UrlParser.extractUrls("«https://example.com/x»")[0])
+    }
+
+    @Test
+    fun extractsYoutubeId() {
         assertEquals("dQw4w9WgXcQ", UrlParser.youtubeId("https://youtu.be/dQw4w9WgXcQ"))
-        assertEquals("dQw4w9WgXcQ", UrlParser.youtubeId("https://www.youtube.com/shorts/dQw4w9WgXcQ"))
+        assertEquals("abc", UrlParser.youtubeId("https://www.youtube.com/live/abc"))
+        assertEquals(null, UrlParser.youtubeId("https://example.com"))
     }
 
     @Test
-    fun `blocks local and private hosts`() {
-        assertFalse(UrlParser.isSafeRemoteUrl("http://localhost:8080/a"))
-        assertFalse(UrlParser.isSafeRemoteUrl("http://127.0.0.1/a"))
-        assertFalse(UrlParser.isSafeRemoteUrl("http://192.168.1.1/a"))
-        assertFalse(UrlParser.isSafeRemoteUrl("http://10.0.0.5/a"))
-        assertFalse(UrlParser.isSafeRemoteUrl("http://172.16.0.1/a"))
-        assertFalse(UrlParser.isSafeRemoteUrl("http://device.local/a"))
-        assertTrue(UrlParser.isSafeRemoteUrl("https://www.youtube.com/watch?v=abc"))
-    }
-
-    @Test
-    fun `handles malformed input without throwing`() {
-        assertEquals("https://", UrlParser.normalize("https://"))
-        UrlParser.normalize("ht!tp://%%%")
-        UrlParser.detectSource("")
+    fun blankTextGivesNoLinks() {
+        assertTrue(UrlParser.extractUrls("   ").isEmpty())
+        assertTrue(UrlParser.extractUrls("просто текст без ссылок").isEmpty())
     }
 }

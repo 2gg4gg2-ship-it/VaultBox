@@ -1,17 +1,18 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <style name="Theme.VaultBox" parent="android:Theme.Material.NoActionBar">
+    <style name="Theme.VaultBox" parent="Theme.Material3.Dark.NoActionBar">
+        <item name="android:windowBackground">@color/vaultbox_background</item>
         <item name="android:statusBarColor">@android:color/transparent</item>
         <item name="android:navigationBarColor">@android:color/transparent</item>
-        <item name="android:windowBackground">@color/vault_bg_dark</item>
-        <item name="android:windowLightStatusBar">false</item>
     </style>
 
-    <style name="Theme.VaultBox.Share" parent="Theme.VaultBox">
+    <style name="Theme.VaultBox.Share" parent="Theme.Material3.Dark.Dialog">
         <item name="android:windowIsTranslucent">true</item>
         <item name="android:windowBackground">@android:color/transparent</item>
-        <item name="android:windowAnimationStyle">@android:style/Animation.Dialog</item>
+        <item name="android:windowContentOverlay">@null</item>
         <item name="android:windowNoTitle">true</item>
         <item name="android:backgroundDimEnabled">true</item>
+        <item name="android:windowCloseOnTouchOutside">true</item>
+        <item name="android:statusBarColor">@android:color/transparent</item>
     </style>
 </resources>

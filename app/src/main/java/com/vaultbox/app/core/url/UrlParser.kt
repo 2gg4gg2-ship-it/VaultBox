@@ -1,152 +1,135 @@
 package com.vaultbox.app.core.url
 
-import java.util.Locale
+import java.net.URI
+
+enum class SourceType { YOUTUBE, TIKTOK, INSTAGRAM, TELEGRAM, TWITTER_X, REDDIT, WEB, IMAGE, TEXT, OTHER }
 
 /**
- * Чистый парсер и нормализатор ссылок. Без Android-зависимостей, покрыт модульными тестами.
+ * Чистый парсер шаринга: извлечение ссылок, нормализация, определение источника.
+ * Не зависит от Android, покрывается модульными тестами.
  */
 object UrlParser {
 
-    private val URL_REGEX = Regex(
-        """(?i)\b(?:https?://|www\.)[^\s<>"'«»()\[\]{}]+"""
-    )
+    private val urlRegex = Regex("""(?i)https?://[^\s<>"'«»()\[\]{}]+""")
+    private val trailing = charArrayOf('.', ',', ';', ':', '!', '?', ')', ']', '}', '>', '»', '"', '\'')
 
-    private val TRACKING_PARAMS = setOf(
+    private val trackingParams = setOf(
         "utm_source", "utm_medium", "utm_campaign", "utm_term", "utm_content", "utm_id",
-        "si", "feature", "fbclid", "igshid", "gclid", "yclid", "mc_cid", "mc_eid",
-        "ref", "ref_src", "ref_url", "_r", "share", "share_id", "pp", "app",
-        "is_from_webapp", "sender_device", "sender_web_id", "web_id"
+        "si", "feature", "fbclid", "igshid", "gclid", "gbraid", "wbraid", "mc_cid", "mc_eid",
+        "ref", "ref_src", "ref_url", "share_id", "is_from_webapp", "sender_device",
+        "web_id", "pp", "app", "hl", "ab_channel", "_r", "_t", "share_app_id"
     )
 
-    private val YOUTUBE_HOSTS = setOf(
-        "youtube.com", "www.youtube.com", "m.youtube.com", "music.youtube.com", "youtu.be"
-    )
-    private val TIKTOK_HOSTS = setOf("tiktok.com", "www.tiktok.com", "vm.tiktok.com", "vt.tiktok.com", "m.tiktok.com")
-    private val INSTAGRAM_HOSTS = setOf("instagram.com", "www.instagram.com", "instagr.am")
-    private val TELEGRAM_HOSTS = setOf("t.me", "telegram.me", "www.t.me")
-    private val TWITTER_HOSTS = setOf("x.com", "www.x.com", "twitter.com", "www.twitter.com", "mobile.twitter.com")
-    private val REDDIT_HOSTS = setOf("reddit.com", "www.reddit.com", "old.reddit.com", "redd.it", "v.redd.it")
+    private val youtubeHosts = setOf("youtube.com", "youtu.be", "youtube-nocookie.com")
+    private val tiktokHosts = setOf("tiktok.com", "vm.tiktok.com", "vt.tiktok.com")
+    private val instagramHosts = setOf("instagram.com", "instagr.am")
+    private val telegramHosts = setOf("t.me", "telegram.me")
+    private val twitterHosts = setOf("x.com", "twitter.com", "t.co")
+    private val redditHosts = setOf("reddit.com", "redd.it")
 
-    /** Находит все ссылки в произвольном тексте. Возвращает уникальные в порядке появления. */
-    fun extractUrls(text: String?): List<String> {
-        if (text.isNullOrBlank()) return emptyList()
-        val result = LinkedHashSet<String>()
-        URL_REGEX.findAll(text).forEach { match ->
-            val raw = match.value.trimEnd('.', ',', ';', ':', '!', '?', ')', ']', '}', '»', '"', '\'')
-            if (raw.length > 8) result.add(raw)
-        }
-        return result.toList()
+    /** Вырезает все ссылки из текста шаринга, в порядке появления, без дублей. */
+    fun extractUrls(text: String): List<String> {
+        if (text.isBlank()) return emptyList()
+        return urlRegex.findAll(text)
+            .map { trimTrailing(it.value) }
+            .filter { it.length > 8 }
+            .distinct()
+            .toList()
     }
 
-    /** Определяет источник по домену. */
+    /** Текст шаринга без ссылок — идёт в заголовок/заметку. */
+    fun stripUrls(text: String): String =
+        text.replace(urlRegex, " ").replace(Regex("""\s+"""), " ").trim()
+
+    fun trimTrailing(url: String): String {
+        var end = url.length
+        while (end > 0 && url[end - 1] in trailing) end--
+        return url.substring(0, end)
+    }
+
+    fun hostOf(url: String): String {
+        val uri = parse(url) ?: return ""
+        return (uri.host ?: "").lowercase().removePrefix("www.")
+    }
+
     fun detectSource(url: String): SourceType {
-        val host = hostOf(url) ?: return SourceType.WEB
-        val bare = host.removePrefix("www.")
+        val host = hostOf(url)
+        if (host.isEmpty()) return SourceType.WEB
+        val bare = host.removePrefix("m.").removePrefix("music.")
         return when {
-            host in YOUTUBE_HOSTS || bare.endsWith("youtube.com") -> SourceType.YOUTUBE
-            host in TIKTOK_HOSTS || bare.endsWith("tiktok.com") -> SourceType.TIKTOK
-            host in INSTAGRAM_HOSTS || bare.endsWith("instagram.com") -> SourceType.INSTAGRAM
-            host in TELEGRAM_HOSTS || bare == "t.me" -> SourceType.TELEGRAM
-            host in TWITTER_HOSTS || bare == "x.com" || bare == "twitter.com" -> SourceType.TWITTER_X
-            host in REDDIT_HOSTS || bare.endsWith("reddit.com") || bare == "redd.it" -> SourceType.REDDIT
+            youtubeHosts.any { bare == it || bare.endsWith(".$it") } -> SourceType.YOUTUBE
+            tiktokHosts.any { host == it || host.endsWith(".$it") } -> SourceType.TIKTOK
+            instagramHosts.any { bare == it || bare.endsWith(".$it") } -> SourceType.INSTAGRAM
+            telegramHosts.any { bare == it } -> SourceType.TELEGRAM
+            twitterHosts.any { bare == it } -> SourceType.TWITTER_X
+            redditHosts.any { bare == it || bare.endsWith(".$it") } -> SourceType.REDDIT
             else -> SourceType.WEB
         }
     }
 
     /**
-     * Нормализует ссылку: нижний регистр домена, https, удаление трекинговых параметров,
-     * канонический вид для YouTube, сохранение t, удаление завершающего слэша.
+     * Приводит ссылку к каноническому виду:
+     * нижний регистр домена, без www/m, без трекинговых параметров,
+     * YouTube — к https://www.youtube.com/watch?v=ID (&t=Ns), без хвостового слэша.
      */
-    fun normalize(url: String): String {
-        val cleaned = url.trim()
-        val withScheme = if (cleaned.startsWith("http://", true) || cleaned.startsWith("https://", true)) {
-            cleaned
-        } else {
-            "https://$cleaned"
-        }
-        val parsed = try {
-            java.net.URI(withScheme)
-        } catch (e: Exception) {
-            return withScheme.lowercase(Locale.ROOT)
-        }
-        val host = parsed.host?.lowercase(Locale.ROOT) ?: return withScheme
-        val source = detectSource(withScheme)
+    fun normalize(raw: String): String {
+        val cleaned = trimTrailing(raw.trim())
+        val uri = parse(cleaned) ?: return cleaned.lowercase()
+        val scheme = (uri.scheme ?: "https").lowercase()
+        val host = (uri.host ?: "").lowercase()
+            .removePrefix("www.")
+            .removePrefix("m.")
+            .removePrefix("music.")
+        if (host.isEmpty()) return cleaned.lowercase()
 
-        if (source == SourceType.YOUTUBE) {
-            normalizeYouTube(parsed, host)?.let { return it }
+        val params = parseQuery(uri.query)
+
+        if (youtubeHosts.any { host == it || host.endsWith(".$it") }) {
+            val id = youtubeId(host, uri.path ?: "", params)
+            if (id != null) {
+                val t = params["t"] ?: params["start"]
+                val suffix = if (t.isNullOrBlank()) "" else "&t=${t.filter { it.isDigit() }}s"
+                return "https://www.youtube.com/watch?v=$id$suffix"
+            }
         }
 
-        val query = parsed.rawQuery
-        val keptQuery = filterQuery(query)
-        val path = (parsed.rawPath ?: "").trimEnd('/')
-        val port = if (parsed.port != -1 && parsed.port != 443 && parsed.port != 80) ":${parsed.port}" else ""
-        return buildString {
-            append("https://").append(host).append(port).append(path)
-            if (keptQuery.isNotEmpty()) append('?').append(keptQuery)
-        }
+        val kept = params.entries
+            .filter { (key, value) -> value.isNotBlank() && key.lowercase() !in trackingParams && !key.lowercase().startsWith("utm_") }
+            .joinToString("&") { (key, value) -> "$key=$value" }
+
+        val path = (uri.path ?: "").trimEnd('/')
+        val query = if (kept.isEmpty()) "" else "?$kept"
+        return "$scheme://$host$path$query"
     }
 
-    private fun normalizeYouTube(uri: java.net.URI, host: String): String? {
-        val path = uri.rawPath ?: ""
-        val query = parseQuery(uri.rawQuery)
-        val videoId = when {
-            host == "youtu.be" -> path.trim('/').substringBefore('/')
-            path.startsWith("/watch") -> query["v"]
-            path.startsWith("/shorts/") -> path.removePrefix("/shorts/").substringBefore('/')
-            path.startsWith("/live/") -> path.removePrefix("/live/").substringBefore('/')
-            path.startsWith("/embed/") -> path.removePrefix("/embed/").substringBefore('/')
-            else -> null
-        }
-        if (videoId.isNullOrBlank()) return null
-        val t = query["t"] ?: query["start"]
-        return buildString {
-            append("https://www.youtube.com/watch?v=").append(videoId)
-            if (!t.isNullOrBlank()) append("&t=").append(t.filter { it.isDigit() || it == 's' })
-        }
+    fun youtubeId(url: String): String? {
+        val uri = parse(url) ?: return null
+        val host = (uri.host ?: "").lowercase().removePrefix("www.")
+        return youtubeId(host, uri.path ?: "", parseQuery(uri.query))
     }
 
-    private fun filterQuery(query: String?): String {
-        if (query.isNullOrBlank()) return ""
-        val pairs = query.split('&').filter { it.isNotBlank() }
-        val kept = pairs.filter { pair ->
-            val key = pair.substringBefore('=').lowercase(Locale.ROOT)
-            key !in TRACKING_PARAMS && !key.startsWith("utm_")
-        }
-        return kept.joinToString("&")
+    private fun youtubeId(host: String, path: String, params: Map<String, String>): String? {
+        if (host == "youtu.be") return path.trim('/').substringBefore('/').takeIf { it.isNotEmpty() }
+        params["v"]?.takeIf { it.isNotEmpty() }?.let { return it }
+        val segments = path.trim('/').split('/').filter { it.isNotEmpty() }
+        val marker = segments.indexOfFirst { it == "shorts" || it == "embed" || it == "live" || it == "v" }
+        return if (marker >= 0 && segments.size > marker + 1) segments[marker + 1] else null
+    }
+
+    private fun parse(url: String): URI? = try {
+        URI(url.replace(" ", "%20"))
+    } catch (e: Exception) {
+        null
     }
 
     private fun parseQuery(query: String?): Map<String, String> {
         if (query.isNullOrBlank()) return emptyMap()
-        return query.split('&').mapNotNull { pair ->
-            val idx = pair.indexOf('=')
-            if (idx <= 0) null else pair.substring(0, idx).lowercase(Locale.ROOT) to pair.substring(idx + 1)
-        }.toMap()
-    }
-
-    fun hostOf(url: String): String? {
-        return try {
-            val withScheme = if (url.startsWith("http://", true) || url.startsWith("https://", true)) url else "https://$url"
-            java.net.URI(withScheme).host?.lowercase(Locale.ROOT)
-        } catch (e: Exception) {
-            null
-        }
-    }
-
-    /** Извлекает YouTube video id из нормализованной или исходной ссылки. */
-    fun youtubeId(url: String): String? {
-        val normalized = normalize(url)
-        return Regex("""[?&]v=([A-Za-z0-9_-]{6,})""").find(normalized)?.groupValues?.getOrNull(1)
-    }
-
-    /** Проверяет, что ссылка не ведёт на локальные и приватные адреса (защита от SSRF). */
-    fun isSafeRemoteUrl(url: String): Boolean {
-        val host = hostOf(url) ?: return false
-        val lower = host.lowercase(Locale.ROOT)
-        if (lower == "localhost" || lower.endsWith(".local") || lower.endsWith(".internal")) return false
-        if (lower == "127.0.0.1" || lower == "0.0.0.0" || lower == "::1") return false
-        if (lower.startsWith("10.") || lower.startsWith("192.168.") || lower.startsWith("169.254.")) return false
-        val second = lower.split('.').getOrNull(1)?.toIntOrNull()
-        if (lower.startsWith("172.") && second != null && second in 16..31) return false
-        return lower.contains('.')
+        return query.split("&")
+            .mapNotNull { part ->
+                if (part.isBlank()) return@mapNotNull null
+                val idx = part.indexOf('=')
+                if (idx < 0) part to "" else part.substring(0, idx) to part.substring(idx + 1)
+            }
+            .toMap()
     }
 }

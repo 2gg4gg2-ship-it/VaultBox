@@ -1,174 +1,118 @@
 package com.vaultbox.app.data.network
 
-import android.content.Context
-import android.graphics.Bitmap
-import android.graphics.BitmapFactory
-import com.vaultbox.app.core.url.SourceType
 import com.vaultbox.app.core.url.UrlParser
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.Json
 import okhttp3.OkHttpClient
 import okhttp3.Request
-import org.json.JSONObject
-import java.io.File
-import java.io.FileOutputStream
-import java.util.UUID
+import java.net.InetAddress
+import java.net.URI
 import javax.inject.Inject
 import javax.inject.Singleton
+
+@Serializable
+private data class OEmbed(
+    val title: String? = null,
+    val author_name: String? = null,
+    val thumbnail_url: String? = null
+)
 
 data class PreviewResult(
     val title: String?,
     val author: String?,
-    val thumbnailPath: String?
+    val imageUrl: String?
 )
 
-/**
- * Загрузка превью ссылки: oEmbed для YouTube/TikTok, OpenGraph/Twitter Cards для остальных.
- * Работает только в фоне, все запросы с таймаутами, лимитом размера и защитой от SSRF.
- */
 @Singleton
-class PreviewFetcher @Inject constructor(
-    private val client: OkHttpClient,
-    @dagger.hilt.android.qualifiers.ApplicationContext private val context: Context
-) {
-    private val browserUa =
-        "Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0 Mobile Safari/537.36"
+class PreviewFetcher @Inject constructor(private val client: OkHttpClient) {
 
-    suspend fun fetch(url: String, sourceType: SourceType): PreviewResult = withContext(Dispatchers.IO) {
-        if (!UrlParser.isSafeRemoteUrl(url)) return@withContext PreviewResult(null, null, null)
-        when (sourceType) {
-            SourceType.YOUTUBE -> fetchYouTube(url)
-            SourceType.TIKTOK -> fetchTikTok(url)
-            else -> fetchOpenGraph(url)
+    private val json = Json { ignoreUnknownKeys = true; isLenient = true }
+
+    private val userAgent =
+        "Mozilla/5.0 (Linux; Android 13; Pixel 7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Mobile Safari/537.36"
+
+    fun fetch(url: String): PreviewResult? {
+        val normalized = UrlParser.normalize(url)
+        if (!isSafeUrl(normalized)) return null
+        return when (UrlParser.detectSource(normalized)) {
+            com.vaultbox.app.core.url.SourceType.YOUTUBE -> fetchYouTube(normalized)
+            com.vaultbox.app.core.url.SourceType.TIKTOK -> fetchTikTok(normalized)
+            else -> fetchOpenGraph(normalized)
         }
     }
 
-    private fun fetchYouTube(url: String): PreviewResult {
-        val endpoint = "https://www.youtube.com/oembed?url=${java.net.URLEncoder.encode(url, "UTF-8")}&format=json"
-        val json = getJson(endpoint)
-        val title = json?.optString("title")?.takeIf { it.isNotBlank() }
-        val author = json?.optString("author_name")?.takeIf { it.isNotBlank() }
-        val thumbUrl = json?.optString("thumbnail_url")?.takeIf { it.isNotBlank() }
-            ?: UrlParser.youtubeId(url)?.let { "https://i.ytimg.com/vi/$it/hqdefault.jpg" }
-        val path = thumbUrl?.let { downloadImage(it) }
-        return PreviewResult(title, author, path)
+    private fun fetchYouTube(url: String): PreviewResult? {
+        val oembed = getJson("https://www.youtube.com/oembed?url=${encode(url)}&format=json")
+        val id = UrlParser.youtubeId(url)
+        val fallback = id?.let { "https://i.ytimg.com/vi/$it/hqdefault.jpg" }
+        if (oembed == null) return if (fallback != null) PreviewResult(null, null, fallback) else null
+        return PreviewResult(oembed.title, oembed.author_name, oembed.thumbnail_url ?: fallback)
     }
 
-    private fun fetchTikTok(url: String): PreviewResult {
-        val endpoint = "https://www.tiktok.com/oembed?url=${java.net.URLEncoder.encode(url, "UTF-8")}"
-        val json = getJson(endpoint)
-        val title = json?.optString("title")?.takeIf { it.isNotBlank() }
-        val author = json?.optString("author_name")?.takeIf { it.isNotBlank() }
-        val thumbUrl = json?.optString("thumbnail_url")?.takeIf { it.isNotBlank() }
-        val path = thumbUrl?.let { downloadImage(it) }
-        return PreviewResult(title, author, path)
+    private fun fetchTikTok(url: String): PreviewResult? {
+        val oembed = getJson("https://www.tiktok.com/oembed?url=${encode(url)}")
+        return oembed?.let { PreviewResult(it.title, it.author_name, it.thumbnail_url) }
     }
 
-    private fun fetchOpenGraph(url: String): PreviewResult {
+    private fun fetchOpenGraph(url: String): PreviewResult? {
+        val html = getText(url, maxBytes = 512 * 1024) ?: return null
+        val meta = OpenGraphParser.parse(html)
+        if (meta.title == null && meta.image == null) return null
+        return PreviewResult(meta.title ?: meta.siteName, meta.siteName, meta.image)
+    }
+
+    private fun getJson(url: String): OEmbed? {
+        val text = getText(url, maxBytes = 128 * 1024) ?: return null
+        return runCatching { json.decodeFromString<OEmbed>(text) }.getOrNull()
+    }
+
+    private fun getText(url: String, maxBytes: Int): String? = runCatching {
         val request = Request.Builder()
             .url(url)
-            .header("User-Agent", browserUa)
-            .header("Accept", "text/html,application/xhtml+xml")
+            .header("User-Agent", userAgent)
+            .header("Accept-Language", "ru,en;q=0.8")
+            .header("Accept", "text/html,application/json;q=0.9,*/*;q=0.8")
             .build()
-        val body = try {
-            client.newCall(request).execute().use { response ->
-                if (!response.isSuccessful) return PreviewResult(null, null, null)
-                val finalUrl = response.request.url.toString()
-                if (!UrlParser.isSafeRemoteUrl(finalUrl)) return PreviewResult(null, null, null)
-                val source = response.body?.source() ?: return PreviewResult(null, null, null)
-                source.request(MAX_HTML_BYTES)
-                val buffer = source.buffer
-                val bytes = buffer.readByteArray(minOf(buffer.size, MAX_HTML_BYTES))
-                String(bytes, Charsets.UTF_8)
-            }
-        } catch (e: Exception) {
-            return PreviewResult(null, null, null)
+        client.newCall(request).execute().use { response ->
+            if (!response.isSuccessful) return null
+            val body = response.body ?: return null
+            val source = body.source()
+            source.request(maxBytes.toLong())
+            val buffer = source.buffer
+            val bytes = buffer.clone().readByteArray().take(maxBytes).toByteArray()
+            String(bytes, Charsets.UTF_8)
         }
-        val title = extractMeta(body, "og:title")
-            ?: extractMeta(body, "twitter:title")
-            ?: extractTitleTag(body)
-        val author = extractMeta(body, "og:site_name") ?: extractMeta(body, "article:author")
-        val image = extractMeta(body, "og:image") ?: extractMeta(body, "twitter:image")
-        val path = image?.let { downloadImage(it) }
-        return PreviewResult(title, author, path)
-    }
+    }.getOrNull()
 
-    private fun getJson(url: String): JSONObject? {
-        val request = Request.Builder()
-            .url(url)
-            .header("User-Agent", browserUa)
-            .build()
-        return try {
+    /** Защита от SSRF: только http/https и только публичные адреса. */
+    fun isSafeUrl(url: String): Boolean = runCatching {
+        val uri = URI(url)
+        val scheme = uri.scheme?.lowercase()
+        if (scheme != "http" && scheme != "https") return false
+        val host = uri.host?.lowercase() ?: return false
+        if (host == "localhost" || host.endsWith(".local") || host.endsWith(".internal")) return false
+        val addresses = InetAddress.getAllByName(host)
+        addresses.none { it.isLoopbackAddress || it.isSiteLocalAddress || it.isLinkLocalAddress || it.isAnyLocalAddress }
+    }.getOrDefault(false)
+
+    private fun encode(value: String): String =
+        java.net.URLEncoder.encode(value, "UTF-8")
+
+    /** Скачивает байты обложки с лимитом 2 МБ. */
+    fun downloadBytes(url: String): ByteArray? {
+        if (!isSafeUrl(url)) return null
+        return runCatching {
+            val request = Request.Builder()
+                .url(url)
+                .header("User-Agent", userAgent)
+                .build()
             client.newCall(request).execute().use { response ->
                 if (!response.isSuccessful) return null
-                val body = response.body?.string() ?: return null
-                if (body.length > MAX_JSON_CHARS) return null
-                JSONObject(body)
+                val body = response.body ?: return null
+                val source = body.source()
+                source.request(2 * 1024 * 1024L)
+                source.buffer.clone().readByteArray().take(2 * 1024 * 1024).toByteArray()
             }
-        } catch (e: Exception) {
-            null
-        }
-    }
-
-    private fun downloadImage(url: String): String? {
-        if (!UrlParser.isSafeRemoteUrl(url)) return null
-        return try {
-            val request = Request.Builder().url(url).header("User-Agent", browserUa).build()
-            client.newCall(request).execute().use { response ->
-                if (!response.isSuccessful) return null
-                val bytes = response.body?.bytes() ?: return null
-                if (bytes.size > MAX_IMAGE_BYTES) return null
-                val bitmap = BitmapFactory.decodeByteArray(bytes, 0, bytes.size) ?: return null
-                val scaled = scaleDown(bitmap, MAX_THUMB_SIDE)
-                val dir = File(context.filesDir, "thumbs").apply { mkdirs() }
-                val file = File(dir, "thumb_${UUID.randomUUID()}.webp")
-                FileOutputStream(file).use { out ->
-                    scaled.compress(Bitmap.CompressFormat.WEBP, 82, out)
-                }
-                file.absolutePath
-            }
-        } catch (e: Exception) {
-            null
-        }
-    }
-
-    private fun scaleDown(bitmap: Bitmap, maxSide: Int): Bitmap {
-        val longSide = maxOf(bitmap.width, bitmap.height)
-        if (longSide <= maxSide) return bitmap
-        val ratio = maxSide.toFloat() / longSide
-        val width = (bitmap.width * ratio).toInt().coerceAtLeast(1)
-        val height = (bitmap.height * ratio).toInt().coerceAtLeast(1)
-        return Bitmap.createScaledBitmap(bitmap, width, height, true)
-    }
-
-    private fun extractMeta(html: String, property: String): String? {
-        val pattern = Regex(
-            """<meta[^>]+(?:property|name)\s*=\s*["']${Regex.escape(property)}["'][^>]*content\s*=\s*["']([^"']+)["']""",
-            RegexOption.IGNORE_CASE
-        )
-        val reverse = Regex(
-            """<meta[^>]+content\s*=\s*["']([^"']+)["'][^>]*(?:property|name)\s*=\s*["']${Regex.escape(property)}["']""",
-            RegexOption.IGNORE_CASE
-        )
-        return (pattern.find(html) ?: reverse.find(html))?.groupValues?.getOrNull(1)?.decodeHtml()?.take(200)
-    }
-
-    private fun extractTitleTag(html: String): String? =
-        Regex("""<title[^>]*>(.*?)</title>""", setOf(RegexOption.IGNORE_CASE, RegexOption.DOT_MATCHES_ALL))
-            .find(html)?.groupValues?.getOrNull(1)?.decodeHtml()?.trim()?.take(200)
-
-    private fun String.decodeHtml(): String = this
-        .replace("&amp;", "&")
-        .replace("&quot;", "\"")
-        .replace("&#39;", "'")
-        .replace("&lt;", "<")
-        .replace("&gt;", ">")
-        .replace("&nbsp;", " ")
-
-    companion object {
-        private const val MAX_HTML_BYTES = 512L * 1024
-        private const val MAX_JSON_CHARS = 128 * 1024
-        private const val MAX_IMAGE_BYTES = 8 * 1024 * 1024
-        private const val MAX_THUMB_SIDE = 640
+        }.getOrNull()
     }
 }

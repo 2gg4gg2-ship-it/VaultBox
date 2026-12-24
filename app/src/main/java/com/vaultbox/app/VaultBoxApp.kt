@@ -10,7 +10,8 @@ import javax.inject.Inject
 @HiltAndroidApp
 class VaultBoxApp : Application(), Configuration.Provider {
 
-    @Inject lateinit var workerFactory: HiltWorkerFactory
+    @Inject
+    lateinit var workerFactory: HiltWorkerFactory
 
     override val workManagerConfiguration: Configuration
         get() = Configuration.Builder()

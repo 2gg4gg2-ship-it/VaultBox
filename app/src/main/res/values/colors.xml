@@ -1,7 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="vault_bg_dark">#FF0E1014</color>
-    <color name="vault_bg_amoled">#FF000000</color>
-    <color name="vault_accent">#FF6C8CFF</color>
-    <color name="vault_icon_bg">#FF141821</color>
+    <color name="vaultbox_background">#FF0B0B0D</color>
+    <color name="vaultbox_ic_launcher_bg">#FF121317</color>
 </resources>

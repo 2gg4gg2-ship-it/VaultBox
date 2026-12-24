@@ -4,30 +4,25 @@ import androidx.room.ColumnInfo
 import androidx.room.Entity
 import androidx.room.ForeignKey
 import androidx.room.Fts4
+import androidx.room.FtsOptions
 import androidx.room.Index
 import androidx.room.PrimaryKey
-import com.vaultbox.app.core.url.SourceType
-
-enum class IdeaStatus { NEW, IN_PROGRESS, DONE, REJECTED }
-enum class PreviewStatus { PENDING, OK, FAILED }
-enum class AttachmentType { IMAGE, VIDEO, AUDIO_NOTE, FILE }
 
 @Entity(
     tableName = "projects",
-    indices = [Index(value = ["name"], unique = true), Index(value = ["syncUuid"], unique = true)]
+    indices = [Index(value = ["name"], unique = true), Index("isArchived"), Index("sortOrder")]
 )
 data class ProjectEntity(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
     val name: String,
-    val colorArgb: Long,
-    val iconKey: String,
+    val colorArgb: Long = 0xFF3B6FF6,
+    val iconKey: String = "folder",
     val sortOrder: Int = 0,
     val isPinned: Boolean = false,
     val isArchived: Boolean = false,
     val isSystem: Boolean = false,
-    val createdAt: Long,
-    val updatedAt: Long,
-    val syncUuid: String
+    val createdAt: Long = System.currentTimeMillis(),
+    val updatedAt: Long = System.currentTimeMillis()
 )
 
 @Entity(
@@ -68,41 +63,40 @@ data class FolderEntity(
     ],
     indices = [
         Index("projectId"), Index("folderId"), Index("normalizedUrl"),
-        Index("createdAt"), Index("updatedAt"), Index("status"), Index("deletedAt")
+        Index("createdAt"), Index("deletedAt"), Index("isArchived")
     ]
 )
 data class IdeaEntity(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
-    val title: String,
+    val title: String = "",
     val url: String? = null,
     val normalizedUrl: String? = null,
-    val sourceType: SourceType = SourceType.OTHER,
+    val sourceType: String = "WEB",
     val sourceTitle: String? = null,
     val sourceAuthor: String? = null,
     val note: String = "",
     @ColumnInfo(defaultValue = "1") val projectId: Long = 1,
     val folderId: Long? = null,
-    val status: IdeaStatus = IdeaStatus.NEW,
+    val status: String = "NEW",
     val priority: Int = 0,
     val isPinned: Boolean = false,
     val isArchived: Boolean = false,
     val thumbnailPath: String? = null,
-    val previewStatus: PreviewStatus = PreviewStatus.PENDING,
-    val createdAt: Long,
-    val updatedAt: Long,
+    val previewStatus: String = "PENDING",
+    val createdAt: Long = System.currentTimeMillis(),
+    val updatedAt: Long = System.currentTimeMillis(),
     val remindAt: Long? = null,
-    val deletedAt: Long? = null,
-    val openedAt: Long? = null,
-    val syncUuid: String
+    val deletedAt: Long? = null
 )
 
 @Entity(
     tableName = "tags",
-    indices = [Index(value = ["name"], unique = true)]
+    indices = [Index(value = ["nameLower"], unique = true)]
 )
 data class TagEntity(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
     val name: String,
+    val nameLower: String,
     val colorArgb: Long? = null
 )
 
@@ -110,10 +104,20 @@ data class TagEntity(
     tableName = "idea_tags",
     primaryKeys = ["ideaId", "tagId"],
     foreignKeys = [
-        ForeignKey(entity = IdeaEntity::class, parentColumns = ["id"], childColumns = ["ideaId"], onDelete = ForeignKey.CASCADE),
-        ForeignKey(entity = TagEntity::class, parentColumns = ["id"], childColumns = ["tagId"], onDelete = ForeignKey.CASCADE)
+        ForeignKey(
+            entity = IdeaEntity::class,
+            parentColumns = ["id"],
+            childColumns = ["ideaId"],
+            onDelete = ForeignKey.CASCADE
+        ),
+        ForeignKey(
+            entity = TagEntity::class,
+            parentColumns = ["id"],
+            childColumns = ["tagId"],
+            onDelete = ForeignKey.CASCADE
+        )
     ],
-    indices = [Index("tagId")]
+    indices = [Index("ideaId"), Index("tagId")]
 )
 data class IdeaTagEntity(
     val ideaId: Long,
@@ -123,35 +127,30 @@ data class IdeaTagEntity(
 @Entity(
     tableName = "attachments",
     foreignKeys = [
-        ForeignKey(entity = IdeaEntity::class, parentColumns = ["id"], childColumns = ["ideaId"], onDelete = ForeignKey.CASCADE)
+        ForeignKey(
+            entity = IdeaEntity::class,
+            parentColumns = ["id"],
+            childColumns = ["ideaId"],
+            onDelete = ForeignKey.CASCADE
+        )
     ],
     indices = [Index("ideaId")]
 )
 data class AttachmentEntity(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
     val ideaId: Long,
-    val type: AttachmentType,
+    val type: String,
     val path: String,
     val mime: String,
     val sizeBytes: Long,
     val durationMs: Long? = null,
     val transcript: String? = null,
-    val createdAt: Long
+    val createdAt: Long = System.currentTimeMillis()
 )
 
-@Entity(
-    tableName = "idea_links",
-    primaryKeys = ["fromIdeaId", "toIdeaId"],
-    indices = [Index("toIdeaId")]
-)
-data class IdeaLinkEntity(
-    val fromIdeaId: Long,
-    val toIdeaId: Long,
-    val relation: String
-)
-
-@Fts4
-@Entity(tableName = "ideas_fts")
+/** Полнотекстовый индекс. Хранит преднормализованный (lowercase, ё→е) текст. */
+@Fts4(tokenizer = FtsOptions.TOKENIZER_UNICODE61)
+@Entity(tableName = "idea_fts")
 data class IdeaFtsEntity(
     @PrimaryKey @ColumnInfo(name = "rowid") val rowId: Long,
     val title: String,

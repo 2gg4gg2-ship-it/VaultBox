@@ -4,8 +4,8 @@
         android:enabled="true"
         android:icon="@drawable/ic_shortcut_add"
         android:shortcutId="new_idea"
-        android:shortcutLongLabel="@string/home_new_idea"
-        android:shortcutShortLabel="@string/home_new_idea">
+        android:shortcutLongLabel="@string/shortcut_new_idea"
+        android:shortcutShortLabel="@string/shortcut_new_idea_short">
         <intent
             android:action="android.intent.action.VIEW"
             android:data="vaultbox://new"
@@ -14,22 +14,10 @@
     </shortcut>
     <shortcut
         android:enabled="true"
-        android:icon="@drawable/ic_shortcut_clipboard"
-        android:shortcutId="from_clipboard"
-        android:shortcutLongLabel="@string/home_from_clipboard"
-        android:shortcutShortLabel="@string/home_from_clipboard">
-        <intent
-            android:action="android.intent.action.VIEW"
-            android:data="vaultbox://clipboard"
-            android:targetClass="com.vaultbox.app.ui.MainActivity"
-            android:targetPackage="com.vaultbox.app" />
-    </shortcut>
-    <shortcut
-        android:enabled="true"
         android:icon="@drawable/ic_shortcut_search"
         android:shortcutId="search"
-        android:shortcutLongLabel="@string/search_title"
-        android:shortcutShortLabel="@string/search_title">
+        android:shortcutLongLabel="@string/shortcut_search"
+        android:shortcutShortLabel="@string/shortcut_search_short">
         <intent
             android:action="android.intent.action.VIEW"
             android:data="vaultbox://search"

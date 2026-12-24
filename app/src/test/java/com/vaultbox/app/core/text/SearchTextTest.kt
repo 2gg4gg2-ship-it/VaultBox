@@ -1,25 +1,42 @@
 package com.vaultbox.app.core.text
 
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class SearchTextTest {
 
     @Test
-    fun `normalizes case and yo`() {
-        assertEquals("ежик в тумане", SearchText.normalize("Ёжик в тумане"))
-        assertEquals("идея для кайремы", SearchText.normalize("ИДЕЯ   для  КАЙРЕМЫ"))
+    fun normalizesCaseAndYo() {
+        assertEquals("ежик", SearchText.normalize("Ёжик"))
+        assertEquals("еще один тест", SearchText.normalize("ЕЩЁ Один ТЕСТ"))
     }
 
     @Test
-    fun `builds prefix fts query`() {
-        assertEquals("\"ежик\"* \"туман\"*", SearchText.toFtsQuery("Ёжик туман"))
+    fun buildsFtsQueryWithPrefixes() {
+        assertEquals("\"идея\"* AND \"для\"* AND \"часов\"*", SearchText.toFtsQuery("Идея для часов"))
     }
 
     @Test
-    fun `returns null for blank query`() {
-        assertNull(SearchText.toFtsQuery("   "))
-        assertNull(SearchText.toFtsQuery(null))
+    fun stripsPunctuationInFtsQuery() {
+        assertEquals("\"vault\"* AND \"box\"*", SearchText.toFtsQuery("vault, box!"))
+    }
+
+    @Test
+    fun blankQueryGivesEmptyFts() {
+        assertEquals("", SearchText.toFtsQuery("   !!!  "))
+    }
+
+    @Test
+    fun titleFromLongTextIsTruncated() {
+        val text = "Очень длинный текст заметки, который точно не поместится в заголовок целиком"
+        val title = SearchText.titleFromText(text, 30)
+        assertTrue(title.length <= 31)
+        assertTrue(title.endsWith("…"))
+    }
+
+    @Test
+    fun titleFromShortTextIsUnchanged() {
+        assertEquals("Короткая заметка", SearchText.titleFromText("  Короткая   заметка  "))
     }
 }

@@ -1,31 +1,26 @@
 package com.vaultbox.app.core.text
 
-import java.util.Locale
-
-/**
- * Нормализация текста для поиска: нижний регистр, ё → е, схлопывание пробелов.
- * Используется и при записи в FTS-таблицу, и при формировании запроса.
- */
+/** Нормализация текста для поиска: нижний регистр и ё → е (FTS4 в SQLite не делает этого для кириллицы). */
 object SearchText {
 
-    fun normalize(input: String?): String {
-        if (input.isNullOrBlank()) return ""
-        return input.lowercase(Locale.ROOT)
-            .replace('ё', 'е')
-            .replace('Ё', 'е')
-            .replace(Regex("\\s+"), " ")
-            .trim()
+    fun normalize(input: String): String = input
+        .lowercase()
+        .replace('ё', 'е')
+        .replace('\u00A0', ' ')
+
+    /** Запрос для FTS4 MATCH: каждое слово как префикс, через AND. */
+    fun toFtsQuery(query: String): String {
+        val tokens = normalize(query)
+            .split(Regex("""[^\p{L}\p{N}_]+"""))
+            .filter { it.isNotBlank() }
+        if (tokens.isEmpty()) return ""
+        return tokens.joinToString(" AND ") { "\"${it.replace("\"", "")}\"*" }
     }
 
-    /** Превращает пользовательский запрос в безопасное выражение MATCH для FTS4. */
-    fun toFtsQuery(raw: String): String? {
-        val normalized = normalize(raw)
-        if (normalized.isEmpty()) return null
-        val tokens = normalized.split(' ').filter { it.isNotBlank() }
-        if (tokens.isEmpty()) return null
-        return tokens.joinToString(" ") { token ->
-            val safe = token.replace("\"", "")
-            "\"$safe\"*"
-        }
+    /** Первые слова заметки — для заголовка, если он пустой. */
+    fun titleFromText(text: String, maxChars: Int = 60): String {
+        val flat = text.replace(Regex("""\s+"""), " ").trim()
+        if (flat.length <= maxChars) return flat
+        return flat.substring(0, maxChars).trimEnd() + "…"
     }
 }

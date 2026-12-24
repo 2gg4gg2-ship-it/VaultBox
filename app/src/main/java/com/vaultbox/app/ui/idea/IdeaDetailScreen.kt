@@ -1,7 +1,6 @@
 package com.vaultbox.app.ui.idea
 
-import android.content.Intent
-import android.net.Uri
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -11,152 +10,157 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.ArrowBack
-import androidx.compose.material.icons.outlined.ContentCopy
-import androidx.compose.material.icons.outlined.Delete
-import androidx.compose.material.icons.outlined.OpenInNew
-import androidx.compose.material.icons.outlined.Share
+import androidx.compose.material.icons.filled.ArrowBack
 import androidx.compose.material3.AssistChip
-import androidx.compose.material3.Button
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
-import androidx.navigation.NavHostController
 import com.vaultbox.app.R
+import com.vaultbox.app.ui.common.EmptyState
+import com.vaultbox.app.ui.common.LoadingState
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun IdeaDetailScreen(
-    navController: NavHostController,
     ideaId: Long,
+    isNew: Boolean,
+    onBack: () -> Unit,
     viewModel: IdeaDetailViewModel = hiltViewModel()
 ) {
-    val idea by viewModel.idea.collectAsState()
-    val tags by viewModel.tags.collectAsState()
-    val saved by viewModel.savedIndicator.collectAsState()
     val context = LocalContext.current
+    val state by viewModel.state.collectAsState()
 
-    LaunchedEffect(ideaId) { viewModel.markOpened() }
+    LaunchedEffect(ideaId) {
+        viewModel.attach(context)
+        viewModel.load(ideaId)
+    }
 
-    Scaffold(
-        topBar = {
-            TopAppBar(
-                title = {
-                    Text(
-                        if (saved) stringResource(R.string.idea_saved) else stringResource(R.string.idea_saving),
-                        style = MaterialTheme.typography.labelLarge,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                },
-                navigationIcon = {
-                    IconButton(onClick = { navController.popBackStack() }) {
-                        Icon(Icons.Outlined.ArrowBack, stringResource(R.string.action_back))
-                    }
-                },
-                actions = {
-                    IconButton(onClick = { viewModel.delete() }) {
-                        Icon(Icons.Outlined.Delete, stringResource(R.string.action_delete))
-                    }
-                }
-            )
-        }
-    ) { padding ->
-        val current = idea
-        if (current == null) {
-            Text(
-                stringResource(R.string.error_load),
-                modifier = Modifier.padding(padding).padding(24.dp)
-            )
-            return@Scaffold
-        }
+    val idea = state.idea
+    if (idea == null) {
+        LoadingState()
+        return
+    }
+
+    Scaffold { padding ->
         Column(
-            Modifier.padding(padding).fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(padding)
+                .verticalScroll(rememberScrollState())
+                .padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                IconButton(onClick = onBack) {
+                    Icon(Icons.Default.ArrowBack, contentDescription = stringResource(R.string.action_back))
+                }
+                Text(
+                    text = if (isNew) stringResource(R.string.home_new_idea) else stringResource(R.string.idea_title_hint),
+                    style = MaterialTheme.typography.titleMedium,
+                    modifier = Modifier.weight(1f)
+                )
+                if (state.saving) {
+                    Text(stringResource(R.string.idea_saving), style = MaterialTheme.typography.bodySmall)
+                } else if (!isNew) {
+                    Text(stringResource(R.string.idea_saved), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary)
+                }
+            }
+
             OutlinedTextField(
-                value = current.title,
-                onValueChange = viewModel::onTitleChanged,
+                value = idea.title,
+                onValueChange = { value -> viewModel.edit { it.copy(title = value) } },
+                modifier = Modifier.fillMaxWidth(),
                 label = { Text(stringResource(R.string.idea_title_hint)) },
-                modifier = Modifier.fillMaxWidth()
+                singleLine = true
             )
-            if (current.url != null) {
-                Card(
-                    shape = RoundedCornerShape(16.dp),
-                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
-                    modifier = Modifier.fillMaxWidth()
+
+            OutlinedTextField(
+                value = idea.url.orEmpty(),
+                onValueChange = { value -> viewModel.edit { it.copy(url = value.takeIf { v -> v.isNotBlank() }) } },
+                modifier = Modifier.fillMaxWidth(),
+                label = { Text(stringResource(R.string.idea_url_hint)) },
+                singleLine = true
+            )
+
+            OutlinedTextField(
+                value = idea.note,
+                onValueChange = { value -> viewModel.edit { it.copy(note = value) } },
+                modifier = Modifier.fillMaxWidth().height(180.dp),
+                label = { Text(stringResource(R.string.idea_note_hint)) }
+            )
+
+            Text(stringResource(R.string.idea_project), style = MaterialTheme.typography.labelLarge)
+            Row(
+                modifier = Modifier.horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                state.projects.forEach { project ->
+                    FilterChip(
+                        selected = project.id == idea.projectId,
+                        onClick = { viewModel.edit { it.copy(projectId = project.id) } },
+                        label = { Text(project.name) }
+                    )
+                }
+            }
+
+            Text(stringResource(R.string.idea_status), style = MaterialTheme.typography.labelLarge)
+            Row(
+                modifier = Modifier.horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                listOf("NEW" to R.string.status_new, "IN_PROGRESS" to R.string.status_in_progress, "DONE" to R.string.status_done, "REJECTED" to R.string.status_rejected)
+                    .forEach { (value, label) ->
+                        FilterChip(
+                            selected = idea.status == value,
+                            onClick = { viewModel.edit { it.copy(status = value) } },
+                            label = { Text(stringResource(label)) }
+                        )
+                    }
+            }
+
+            if (state.tags.isNotEmpty()) {
+                Text(stringResource(R.string.idea_tags), style = MaterialTheme.typography.labelLarge)
+                Row(
+                    modifier = Modifier.horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Text(current.url, style = MaterialTheme.typography.bodyMedium)
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            AssistChip(
-                                onClick = {
-                                    runCatching {
-                                        context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(current.url)))
-                                    }
-                                },
-                                label = { Text(stringResource(R.string.action_open)) },
-                                leadingIcon = { Icon(Icons.Outlined.OpenInNew, null) }
-                            )
-                            AssistChip(
-                                onClick = {
-                                    val share = Intent(Intent.ACTION_SEND).apply {
-                                        type = "text/plain"
-                                        putExtra(Intent.EXTRA_TEXT, current.url)
-                                    }
-                                    context.startActivity(Intent.createChooser(share, null))
-                                },
-                                label = { Text(stringResource(R.string.action_share)) },
-                                leadingIcon = { Icon(Icons.Outlined.Share, null) }
-                            )
-                        }
+                    state.tags.forEach { tag ->
+                        AssistChip(onClick = { }, label = { Text("#${tag.name}") })
                     }
                 }
             }
-            OutlinedTextField(
-                value = current.note,
-                onValueChange = viewModel::onNoteChanged,
-                label = { Text(stringResource(R.string.idea_note_hint)) },
-                minLines = 4,
-                modifier = Modifier.fillMaxWidth()
-            )
-            if (tags.isNotEmpty()) {
-                Text(stringResource(R.string.idea_tags), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    tags.forEach { tag -> AssistChip(onClick = {}, label = { Text("#${tag.name}") }) }
+
+            Spacer(Modifier.height(8.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                if (isNew) {
+                    TextButton(onClick = {
+                        viewModel.saveNew { onBack() }
+                    }) { Text(stringResource(R.string.action_save)) }
+                } else {
+                    TextButton(onClick = { viewModel.archive() }) { Text(stringResource(R.string.action_archive)) }
+                    TextButton(onClick = { viewModel.duplicate { onBack() } }) { Text(stringResource(R.string.action_duplicate)) }
+                    TextButton(onClick = {
+                        viewModel.delete()
+                        onBack()
+                    }) { Text(stringResource(R.string.action_delete)) }
                 }
             }
-            Button(
-                onClick = { viewModel.duplicate { newId -> navController.navigate("idea/$newId") } },
-                modifier = Modifier.fillMaxWidth().height(48.dp)
-            ) {
-                Icon(Icons.Outlined.ContentCopy, null)
-                Spacer(Modifier.height(4.dp))
-                Text(stringResource(R.string.action_duplicate))
-            }
-            Button(
-                onClick = { viewModel.archive() },
-                modifier = Modifier.fillMaxWidth().height(48.dp)
-            ) { Text(stringResource(R.string.action_archive)) }
         }
     }
 }

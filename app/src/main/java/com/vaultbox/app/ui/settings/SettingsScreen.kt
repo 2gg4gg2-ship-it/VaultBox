@@ -1,7 +1,5 @@
 package com.vaultbox.app.ui.settings
 
-import android.content.Intent
-import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
@@ -10,83 +8,55 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
-import com.vaultbox.app.BuildConfig
 import com.vaultbox.app.R
-import com.vaultbox.app.data.repository.AppSettings
-import com.vaultbox.app.data.repository.DefaultProjectMode
-import com.vaultbox.app.data.repository.ThemeMode
-import com.vaultbox.app.domain.usecase.ExportUseCase
-import com.vaultbox.app.domain.usecase.ImportUseCase
-import com.vaultbox.app.ui.SettingsViewModel
-import dagger.hilt.android.lifecycle.HiltViewModel
-import kotlinx.coroutines.launch
-import javax.inject.Inject
-
-@HiltViewModel
-class BackupViewModel @Inject constructor(
-    private val exportUseCase: ExportUseCase,
-    private val importUseCase: ImportUseCase
-) : androidx.lifecycle.ViewModel() {
-    suspend fun exportJson(): String = exportUseCase.exportJson()
-    suspend fun exportMarkdown(): String = exportUseCase.exportMarkdown()
-    suspend fun importJson(raw: String, replace: Boolean) =
-        importUseCase.parse(raw).mapCatching { importUseCase.import(it, replace) }
-}
+import com.vaultbox.app.domain.model.AppLanguage
+import com.vaultbox.app.domain.model.SaveBehavior
+import com.vaultbox.app.domain.model.ThemeMode
 
 @Composable
-fun SettingsScreen(
-    settings: AppSettings,
-    settingsViewModel: SettingsViewModel,
-    backupViewModel: BackupViewModel = hiltViewModel()
-) {
+fun SettingsScreen(viewModel: SettingsViewModel = hiltViewModel()) {
+    val state by viewModel.state.collectAsState()
     val context = LocalContext.current
-    val scope = rememberCoroutineScope()
-    var status by remember { mutableStateOf<String?>(null) }
 
-    val saveJsonLauncher = rememberLauncherForActivityResult(
+    val exportJsonLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.CreateDocument("application/json")
     ) { uri ->
-        if (uri != null) {
-            scope.launch {
-                val content = backupViewModel.exportJson()
-                runCatching {
-                    context.contentResolver.openOutputStream(uri)?.use { it.write(content.toByteArray()) }
+        uri?.let {
+            runCatching {
+                context.contentResolver.openOutputStream(it)?.use { stream ->
+                    stream.write(viewModel.exportJson().toByteArray())
                 }
-                status = context.getString(R.string.settings_export_done)
             }
         }
     }
 
-    val saveMdLauncher = rememberLauncherForActivityResult(
+    val exportMarkdownLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.CreateDocument("text/markdown")
     ) { uri ->
-        if (uri != null) {
-            scope.launch {
-                val content = backupViewModel.exportMarkdown()
-                runCatching {
-                    context.contentResolver.openOutputStream(uri)?.use { it.write(content.toByteArray()) }
-                }
-                status = context.getString(R.string.settings_export_done)
+        uri?.let {
+            runCatching {
+                val docs = viewModel.exportMarkdown()
+                val content = docs.entries.joinToString("\n\n") { (name, text) -> "# $name\n\n$text" }
+                context.contentResolver.openOutputStream(it)?.use { stream -> stream.write(content.toByteArray()) }
             }
         }
     }
@@ -94,99 +64,145 @@ fun SettingsScreen(
     val importLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.OpenDocument()
     ) { uri ->
-        if (uri != null) {
-            scope.launch {
-                val raw = context.contentResolver.openInputStream(uri)?.bufferedReader()?.use { it.readText() }.orEmpty()
-                val result = backupViewModel.importJson(raw, replace = false)
-                status = result.fold(
-                    onSuccess = { context.getString(R.string.settings_import_report, it.added, it.skipped, it.errors) },
-                    onFailure = { context.getString(R.string.settings_import_failed) }
-                )
+        uri?.let {
+            runCatching {
+                val payload = context.contentResolver.openInputStream(it)?.bufferedReader()?.use { reader -> reader.readText() }
+                if (payload != null) {
+                    viewModel.importJson(payload, replace = false) { }
+                }
             }
         }
     }
 
-    Column(
-        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp)
-    ) {
-        Text(stringResource(R.string.settings_title), style = MaterialTheme.typography.headlineSmall)
+    Scaffold { padding ->
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(padding)
+                .verticalScroll(rememberScrollState())
+                .padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            Text(stringResource(R.string.settings_title), style = MaterialTheme.typography.titleLarge)
 
-        Text(stringResource(R.string.settings_theme), style = MaterialTheme.typography.titleMedium)
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            listOf(
-                ThemeMode.DARK to R.string.settings_theme_dark,
-                ThemeMode.AMOLED to R.string.settings_theme_amoled,
-                ThemeMode.LIGHT to R.string.settings_theme_light,
-                ThemeMode.SYSTEM to R.string.settings_theme_system
-            ).forEach { (mode, label) ->
-                FilterChip(
-                    selected = settings.theme == mode,
-                    onClick = { settingsViewModel.setTheme(mode) },
-                    label = { Text(stringResource(label)) }
-                )
+            Text(stringResource(R.string.settings_theme), style = MaterialTheme.typography.labelLarge)
+            Row(
+                modifier = Modifier.horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                ThemeMode.entries.forEach { mode ->
+                    FilterChip(
+                        selected = state.theme == mode,
+                        onClick = { viewModel.setTheme(mode) },
+                        label = { Text(stringResource(themeLabel(mode))) }
+                    )
+                }
             }
-        }
 
-        Text(stringResource(R.string.settings_default_project), style = MaterialTheme.typography.titleMedium)
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            listOf(
-                DefaultProjectMode.LAST to R.string.settings_default_last,
-                DefaultProjectMode.INBOX to R.string.settings_default_inbox,
-                DefaultProjectMode.ASK to R.string.settings_default_ask
-            ).forEach { (mode, label) ->
-                FilterChip(
-                    selected = settings.defaultProjectMode == mode,
-                    onClick = { settingsViewModel.setDefaultProjectMode(mode) },
-                    label = { Text(stringResource(label)) }
-                )
+            Text(stringResource(R.string.settings_language), style = MaterialTheme.typography.labelLarge)
+            Row(
+                modifier = Modifier.horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                AppLanguage.entries.forEach { language ->
+                    FilterChip(
+                        selected = state.language == language,
+                        onClick = { viewModel.setLanguage(language) },
+                        label = { Text(stringResource(languageLabel(language))) }
+                    )
+                }
             }
-        }
 
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Text(stringResource(R.string.settings_biometric), modifier = Modifier.weight(1f))
-            Switch(
-                checked = settings.biometricLock,
-                onCheckedChange = { settingsViewModel.setBiometric(it) }
+            Text(stringResource(R.string.settings_save_behavior), style = MaterialTheme.typography.labelLarge)
+            Row(
+                modifier = Modifier.horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                SaveBehavior.entries.forEach { behavior ->
+                    FilterChip(
+                        selected = state.saveBehavior == behavior,
+                        onClick = { viewModel.setSaveBehavior(behavior) },
+                        label = { Text(stringResource(behaviorLabel(behavior))) }
+                    )
+                }
+            }
+
+            HorizontalDivider()
+
+            Text(stringResource(R.string.settings_export), style = MaterialTheme.typography.titleSmall)
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Button(onClick = { exportJsonLauncher.launch("vaultbox-backup.json") }) {
+                    Text(stringResource(R.string.settings_export_json))
+                }
+                Button(onClick = { exportMarkdownLauncher.launch("vaultbox-backup.md") }) {
+                    Text(stringResource(R.string.settings_export_markdown))
+                }
+            }
+
+            Text(stringResource(R.string.settings_import), style = MaterialTheme.typography.titleSmall)
+            Button(onClick = { importLauncher.launch(arrayOf("application/json", "text/plain")) }) {
+                Text(stringResource(R.string.settings_import_merge))
+            }
+
+            HorizontalDivider()
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(stringResource(R.string.settings_cache))
+                    Text(
+                        stringResource(R.string.settings_cache_size, formatBytes(state.cacheBytes)),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+                Button(onClick = { viewModel.clearCache() }) { Text(stringResource(R.string.action_clear)) }
+            }
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(stringResource(R.string.settings_biometric), modifier = Modifier.weight(1f))
+                Switch(checked = state.biometric, onCheckedChange = { viewModel.setBiometric(it) })
+            }
+
+            HorizontalDivider()
+            Text(stringResource(R.string.settings_about), style = MaterialTheme.typography.titleSmall)
+            Text(stringResource(R.string.settings_version, "0.1.0"), style = MaterialTheme.typography.bodySmall)
+            Text(
+                stringResource(R.string.settings_about_text),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
             )
         }
-
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Text(stringResource(R.string.settings_notifications), modifier = Modifier.weight(1f))
-            Switch(
-                checked = settings.notificationsEnabled,
-                onCheckedChange = { settingsViewModel.setNotifications(it) }
-            )
-        }
-
-        Text(stringResource(R.string.settings_export), style = MaterialTheme.typography.titleMedium)
-        Button(
-            onClick = { saveJsonLauncher.launch("vaultbox-backup.json") },
-            modifier = Modifier.fillMaxWidth()
-        ) { Text(stringResource(R.string.settings_export_json)) }
-        Button(
-            onClick = { saveMdLauncher.launch("vaultbox-backup.md") },
-            modifier = Modifier.fillMaxWidth()
-        ) { Text(stringResource(R.string.settings_export_markdown)) }
-
-        Text(stringResource(R.string.settings_import), style = MaterialTheme.typography.titleMedium)
-        OutlinedButton(
-            onClick = { importLauncher.launch(arrayOf("application/json", "text/plain", "*/*")) },
-            modifier = Modifier.fillMaxWidth()
-        ) { Text(stringResource(R.string.settings_import_file)) }
-
-        status?.let {
-            Text(it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.primary)
-        }
-
-        Text(
-            stringResource(R.string.settings_about_version, BuildConfig.VERSION_NAME),
-            style = MaterialTheme.typography.titleMedium
-        )
-        Text(
-            stringResource(R.string.settings_about_text),
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
-        )
     }
+}
+
+private fun themeLabel(mode: ThemeMode): Int = when (mode) {
+    ThemeMode.SYSTEM -> R.string.settings_theme_system
+    ThemeMode.DARK -> R.string.settings_theme_dark
+    ThemeMode.LIGHT -> R.string.settings_theme_light
+    ThemeMode.AMOLED -> R.string.settings_theme_amoled
+}
+
+private fun languageLabel(language: AppLanguage): Int = when (language) {
+    AppLanguage.SYSTEM -> R.string.settings_language_system
+    AppLanguage.RU -> R.string.language_ru
+    AppLanguage.EN -> R.string.language_en
+    AppLanguage.UK -> R.string.language_uk
+}
+
+private fun behaviorLabel(behavior: SaveBehavior): Int = when (behavior) {
+    SaveBehavior.LAST_PROJECT -> R.string.settings_save_last
+    SaveBehavior.INBOX -> R.string.settings_save_inbox
+    SaveBehavior.ASK -> R.string.settings_save_ask
+}
+
+private fun formatBytes(bytes: Long): String = when {
+    bytes < 1024 -> "$bytes B"
+    bytes < 1024 * 1024 -> "${bytes / 1024} KB"
+    else -> "${bytes / (1024 * 1024)} MB"
 }
