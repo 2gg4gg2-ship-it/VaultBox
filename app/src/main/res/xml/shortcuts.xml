@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="utf-8"?>
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut
+        android:enabled="true"
+        android:icon="@drawable/ic_shortcut_add"
+        android:shortcutId="new_idea"
+        android:shortcutLongLabel="@string/home_new_idea"
+        android:shortcutShortLabel="@string/home_new_idea">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:data="vaultbox://new"
+            android:targetClass="com.vaultbox.app.ui.MainActivity"
+            android:targetPackage="com.vaultbox.app" />
+    </shortcut>
+    <shortcut
+        android:enabled="true"
+        android:icon="@drawable/ic_shortcut_clipboard"
+        android:shortcutId="from_clipboard"
+        android:shortcutLongLabel="@string/home_from_clipboard"
+        android:shortcutShortLabel="@string/home_from_clipboard">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:data="vaultbox://clipboard"
+            android:targetClass="com.vaultbox.app.ui.MainActivity"
+            android:targetPackage="com.vaultbox.app" />
+    </shortcut>
+    <shortcut
+        android:enabled="true"
+        android:icon="@drawable/ic_shortcut_search"
+        android:shortcutId="search"
+        android:shortcutLongLabel="@string/search_title"
+        android:shortcutShortLabel="@string/search_title">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:data="vaultbox://search"
+            android:targetClass="com.vaultbox.app.ui.MainActivity"
+            android:targetPackage="com.vaultbox.app" />
+    </shortcut>
+</shortcuts>

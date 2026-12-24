@@ -1,0 +1,246 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">VaultBox</string>
+
+    <!-- Навигация -->
+    <string name="nav_home">Главная</string>
+    <string name="nav_projects">Проекты</string>
+    <string name="nav_search">Поиск</string>
+    <string name="nav_settings">Настройки</string>
+
+    <!-- Общие -->
+    <string name="action_save">Сохранить</string>
+    <string name="action_cancel">Отмена</string>
+    <string name="action_retry">Повторить</string>
+    <string name="action_open">Открыть</string>
+    <string name="action_delete">Удалить</string>
+    <string name="action_archive">В архив</string>
+    <string name="action_share">Поделиться</string>
+    <string name="action_duplicate">Дублировать</string>
+    <string name="action_copy_link">Копировать ссылку</string>
+    <string name="action_undo">Отменить</string>
+    <string name="action_back">Назад</string>
+    <string name="action_ok">Готово</string>
+    <string name="action_restore">Восстановить</string>
+    <string name="action_clear">Очистить</string>
+    <string name="action_edit">Изменить</string>
+    <string name="action_add">Добавить</string>
+
+    <!-- Главная -->
+    <string name="home_search_hint">Поиск идей, тегов, авторов…</string>
+    <string name="home_new_idea">Идея</string>
+    <string name="home_from_clipboard">Из буфера</string>
+    <string name="home_pinned_projects">Закреплённые проекты</string>
+    <string name="home_projects">Проекты</string>
+    <string name="home_inbox">Входящие</string>
+    <string name="home_recent">Недавно добавленные</string>
+    <string name="home_empty_title">Пока пусто</string>
+    <string name="home_empty_hint">Поделитесь ссылкой из любого приложения или нажмите «+», чтобы сохранить первую идею.</string>
+    <string name="home_clipboard_empty">В буфере нет ссылки</string>
+    <string name="home_clipboard_saved">Сохранено из буфера</string>
+
+    <!-- Проекты -->
+    <string name="projects_title">Проекты</string>
+    <string name="project_inbox_name">Входящие</string>
+    <string name="project_ideas_count">%1$d идей</string>
+    <string name="project_new_count">%1$d новых</string>
+    <string name="project_new">Новый проект</string>
+    <string name="project_edit">Изменить проект</string>
+    <string name="project_name_hint">Название проекта</string>
+    <string name="project_icon">Иконка</string>
+    <string name="project_color">Цвет</string>
+    <string name="project_pin">Закрепить</string>
+    <string name="project_archive">Архивировать</string>
+    <string name="project_delete">Удалить проект</string>
+    <string name="project_delete_message">Что сделать с идеями проекта?</string>
+    <string name="project_delete_move_inbox">Перенести во «Входящие»</string>
+    <string name="project_delete_move_trash">Отправить в корзину</string>
+    <string name="project_name_taken">Такое название уже есть</string>
+    <string name="project_name_empty">Введите название</string>
+    <string name="project_folder_new">Новая папка</string>
+    <string name="project_folder_name">Название папки</string>
+    <string name="project_all_ideas">Все идеи</string>
+    <string name="project_list_view">Список</string>
+    <string name="project_grid_view">Сетка</string>
+    <string name="project_sort">Сортировка</string>
+    <string name="project_archived_badge">В архиве</string>
+
+    <!-- Идея -->
+    <string name="idea_title">Идея</string>
+    <string name="idea_title_hint">Заголовок</string>
+    <string name="idea_note_hint">Заметка…</string>
+    <string name="idea_link_hint">Ссылка</string>
+    <string name="idea_tags">Теги</string>
+    <string name="idea_add_tag">+ тег</string>
+    <string name="idea_project">Проект</string>
+    <string name="idea_folder">Папка</string>
+    <string name="idea_status">Статус</string>
+    <string name="idea_priority">Приоритет</string>
+    <string name="idea_remind">Напоминание</string>
+    <string name="idea_created">Создано</string>
+    <string name="idea_updated">Изменено</string>
+    <string name="idea_saved">Сохранено</string>
+    <string name="idea_saving">Сохранение…</string>
+    <string name="idea_source">Источник</string>
+    <string name="idea_preview_pending">Загружаем превью…</string>
+    <string name="idea_preview_failed">Не удалось загрузить превью</string>
+    <string name="idea_link_open_failed">Не удалось открыть ссылку</string>
+    <string name="idea_deleted">Идея в корзине</string>
+    <string name="idea_archived">Идея в архиве</string>
+    <string name="idea_no_title">Без названия</string>
+    <string name="idea_attachments">Вложения</string>
+    <string name="idea_no_attachments">Нет вложений</string>
+
+    <!-- Статусы -->
+    <string name="status_new">Новая</string>
+    <string name="status_in_progress">В работе</string>
+    <string name="status_done">Готово</string>
+    <string name="status_rejected">Отклонено</string>
+
+    <!-- Приоритеты -->
+    <string name="priority_none">Без приоритета</string>
+    <string name="priority_low">Низкий</string>
+    <string name="priority_medium">Средний</string>
+    <string name="priority_high">Высокий</string>
+
+    <!-- Источники -->
+    <string name="source_youtube">YouTube</string>
+    <string name="source_tiktok">TikTok</string>
+    <string name="source_instagram">Instagram</string>
+    <string name="source_telegram">Telegram</string>
+    <string name="source_twitter_x">X</string>
+    <string name="source_reddit">Reddit</string>
+    <string name="source_web">Веб</string>
+    <string name="source_image">Изображение</string>
+    <string name="source_text">Текст</string>
+    <string name="source_other">Другое</string>
+
+    <!-- Быстрое сохранение -->
+    <string name="share_title">Сохранить идею</string>
+    <string name="share_save">Сохранить</string>
+    <string name="share_save_and_open">Сохранить и открыть</string>
+    <string name="share_note_hint">Заметка</string>
+    <string name="share_project">Проект</string>
+    <string name="share_saved_toast">Сохранено в «%1$s»</string>
+    <string name="share_duplicate_title">Эта ссылка уже сохранена в «%1$s»</string>
+    <string name="share_duplicate_save_anyway">Всё равно сохранить</string>
+    <string name="share_no_project">Нет проекта</string>
+    <string name="share_links_title">Найдено несколько ссылок</string>
+    <string name="share_save_failed">Не удалось сохранить. Попробуйте ещё раз.</string>
+    <string name="share_loading">Подготовка…</string>
+    <string name="share_attachment_copy_failed">Не удалось скопировать вложение</string>
+    <string name="share_saving">Сохраняем…</string>
+
+    <!-- Поиск -->
+    <string name="search_title">Поиск</string>
+    <string name="search_hint">Что найти?</string>
+    <string name="search_recent">Недавние запросы</string>
+    <string name="search_filters">Фильтры</string>
+    <string name="search_results_empty">Ничего не найдено</string>
+    <string name="search_results_empty_hint">Попробуйте изменить запрос или сбросить фильтры.</string>
+    <string name="search_filter_project">Проект</string>
+    <string name="search_filter_tag">Тег</string>
+    <string name="search_filter_source">Источник</string>
+    <string name="search_filter_status">Статус</string>
+    <string name="search_filter_priority">Приоритет</string>
+    <string name="search_filter_date">Дата</string>
+    <string name="search_filter_reminder">С напоминанием</string>
+    <string name="search_filter_no_project">Без проекта</string>
+    <string name="search_filter_reset">Сбросить</string>
+    <string name="search_filter_apply">Применить</string>
+    <string name="search_sort_new">Сначала новые</string>
+    <string name="search_sort_old">Сначала старые</string>
+    <string name="search_sort_priority">По приоритету</string>
+    <string name="search_sort_title">По названию</string>
+    <string name="search_sort_opened">Недавно открытые</string>
+    <string name="date_today">Сегодня</string>
+    <string name="date_week">Неделя</string>
+    <string name="date_month">Месяц</string>
+    <string name="date_all">Всё время</string>
+
+    <!-- Корзина и архив -->
+    <string name="trash_title">Корзина</string>
+    <string name="trash_hint">Идеи хранятся 30 дней, затем удаляются навсегда.</string>
+    <string name="trash_empty">Корзина пуста</string>
+    <string name="trash_empty_hint">Удалённые идеи появятся здесь.</string>
+    <string name="trash_delete_forever">Удалить навсегда</string>
+    <string name="trash_clear">Очистить корзину</string>
+    <string name="trash_clear_confirm">Очистить корзину? Действие необратимо.</string>
+    <string name="archive_title">Архив</string>
+    <string name="archive_empty">Архив пуст</string>
+    <string name="archive_empty_hint">Здесь будут идеи, которые вы отложили.</string>
+
+    <!-- Настройки -->
+    <string name="settings_title">Настройки</string>
+    <string name="settings_theme">Тема</string>
+    <string name="settings_theme_system">Системная</string>
+    <string name="settings_theme_dark">Тёмная</string>
+    <string name="settings_theme_light">Светлая</string>
+    <string name="settings_theme_amoled">AMOLED-чёрная</string>
+    <string name="settings_accent">Акцентный цвет</string>
+    <string name="settings_language">Язык</string>
+    <string name="settings_language_system">Системный</string>
+    <string name="settings_default_project">Проект по умолчанию при сохранении</string>
+    <string name="settings_default_last">Последний выбранный</string>
+    <string name="settings_default_inbox">Входящие</string>
+    <string name="settings_default_ask">Всегда спрашивать</string>
+    <string name="settings_backup">Резервные копии</string>
+    <string name="settings_backup_folder">Папка резервных копий</string>
+    <string name="settings_backup_folder_none">Не выбрана</string>
+    <string name="settings_backup_auto">Автоматически раз в неделю</string>
+    <string name="settings_export">Экспорт</string>
+    <string name="settings_export_all">Экспортировать всё</string>
+    <string name="settings_export_json">JSON</string>
+    <string name="settings_export_markdown">Markdown</string>
+    <string name="settings_export_zip">ZIP с вложениями</string>
+    <string name="settings_import">Импорт</string>
+    <string name="settings_import_file">Импортировать из файла</string>
+    <string name="settings_import_merge">Объединить</string>
+    <string name="settings_import_replace">Заменить</string>
+    <string name="settings_import_report">Добавлено: %1$d, пропущено: %2$d, ошибки: %3$d</string>
+    <string name="settings_biometric">Блокировка приложения</string>
+    <string name="settings_notifications">Уведомления</string>
+    <string name="settings_clear_cache">Очистить кэш превью</string>
+    <string name="settings_cache_cleared">Кэш превью очищен</string>
+    <string name="settings_about">О приложении</string>
+    <string name="settings_about_version">Версия %1$s</string>
+    <string name="settings_about_text">Личное офлайн-хранилище идей. Данные не покидают устройство.</string>
+    <string name="settings_export_done">Экспорт завершён</string>
+    <string name="settings_export_failed">Не удалось выполнить экспорт</string>
+    <string name="settings_import_done">Импорт завершён</string>
+    <string name="settings_import_failed">Не удалось выполнить импорт</string>
+    <string name="settings_pick_folder">Выбрать папку</string>
+
+    <!-- Онбординг -->
+    <string name="onboarding_1_title">Делитесь идеями из любых приложений</string>
+    <string name="onboarding_1_text">Нажмите «Поделиться» в TikTok, YouTube, Instagram или браузере и выберите VaultBox.</string>
+    <string name="onboarding_2_title">Раскладывайте по проектам</string>
+    <string name="onboarding_2_text">Проекты, папки и теги помогают быстро найти нужное.</string>
+    <string name="onboarding_3_title">Находите за секунды</string>
+    <string name="onboarding_3_text">Полнотекстовый поиск по заметкам, тегам и авторам.</string>
+    <string name="onboarding_next">Далее</string>
+    <string name="onboarding_start">Начать</string>
+    <string name="onboarding_skip">Пропустить</string>
+    <string name="onboarding_projects_title">Выберите шаблонные проекты</string>
+    <string name="onboarding_projects_hint">Можно изменить позже.</string>
+    <string name="onboarding_notifications">Разрешить уведомления для напоминаний</string>
+
+    <!-- Шаблонные проекты -->
+    <string name="tpl_kairema">Kairema</string>
+    <string name="tpl_watch">Часы</string>
+    <string name="tpl_game">Игра</string>
+    <string name="tpl_other">Другое</string>
+
+    <!-- Ошибки -->
+    <string name="error_generic">Что-то пошло не так</string>
+    <string name="error_load">Не удалось загрузить</string>
+    <string name="error_no_space">Недостаточно места на устройстве</string>
+    <string name="error_io">Ошибка записи на диск</string>
+    <string name="error_network">Нет сети</string>
+
+    <!-- Доступность -->
+    <string name="cd_open_idea">Открыть идею</string>
+    <string name="cd_project_icon">Иконка проекта</string>
+    <string name="cd_thumbnail">Обложка идеи</string>
+    <string name="cd_close">Закрыть</string>
+</resources>

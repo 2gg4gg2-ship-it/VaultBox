@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- искра над сейфом -->
+    <path
+        android:fillColor="#FFD166"
+        android:pathData="M54,19 L56.4,27.6 L65,30 L56.4,32.4 L54,41 L51.6,32.4 L43,30 L51.6,27.6 Z" />
+    <!-- корпус сейфа -->
+    <path
+        android:fillColor="#6C8CFF"
+        android:pathData="M37,45 L71,45 A7,7 0 0 1 78,52 L78,75 A7,7 0 0 1 71,82 L37,82 A7,7 0 0 1 30,75 L30,52 A7,7 0 0 1 37,45 Z" />
+    <!-- крышка -->
+    <path
+        android:fillColor="#8FA8FF"
+        android:pathData="M37,45 L71,45 A7,7 0 0 1 78,52 L78,56 L30,56 L30,52 A7,7 0 0 1 37,45 Z" />
+    <!-- ручка-замок -->
+    <path
+        android:fillColor="#141821"
+        android:pathData="M54,61 A7,7 0 1 1 54,75 A7,7 0 1 1 54,61 Z" />
+    <path
+        android:fillColor="#FFD166"
+        android:pathData="M54,64.5 A3.5,3.5 0 1 1 54,71.5 A3.5,3.5 0 1 1 54,64.5 Z" />
+</vector>
