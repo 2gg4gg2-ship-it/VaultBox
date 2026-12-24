@@ -1,46 +1,63 @@
 package com.vaultbox.app.ui.idea
 
+import android.content.Context
+import android.net.Uri
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.vaultbox.app.core.storage.MediaStoreManager
+import com.vaultbox.app.core.url.UrlParser
 import com.vaultbox.app.data.local.entity.IdeaEntity
+import com.vaultbox.app.data.local.entity.IdeaItemEntity
+import com.vaultbox.app.data.local.entity.ItemKind
+import com.vaultbox.app.data.local.entity.ProjectEntity
 import com.vaultbox.app.data.local.entity.TagEntity
 import com.vaultbox.app.data.repository.IdeaRepository
 import com.vaultbox.app.data.repository.ProjectRepository
 import com.vaultbox.app.data.worker.FetchPreviewWorker
 import dagger.hilt.android.lifecycle.HiltViewModel
+import dagger.hilt.android.qualifiers.ApplicationContext
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import javax.inject.Inject
+
+enum class AddLinkResult { ADDED, DUPLICATE, INVALID }
 
 @OptIn(FlowPreview::class)
 @HiltViewModel
 class IdeaDetailViewModel @Inject constructor(
+    @ApplicationContext private val appContext: Context,
     private val ideaRepository: IdeaRepository,
-    private val projectRepository: ProjectRepository
+    private val projectRepository: ProjectRepository,
+    private val mediaStore: MediaStoreManager
 ) : ViewModel() {
 
     private val editing = MutableStateFlow<IdeaEntity?>(null)
     private val saving = MutableStateFlow(false)
     private val tags = MutableStateFlow<List<TagEntity>>(emptyList())
+    private val items = MutableStateFlow<List<IdeaItemEntity>>(emptyList())
+    private var observedIdeaId = -1L
 
     val state: StateFlow<IdeaDetailUiState> = combine(
         editing,
         saving,
         tags,
-        projectRepository.observeActive()
-    ) { idea, isSaving, tagList, projects ->
+        projectRepository.observeActive(),
+        items
+    ) { idea, isSaving, tagList, projects, itemList ->
         IdeaDetailUiState(
             idea = idea,
             saving = isSaving,
             tags = tagList,
-            projects = projects
+            projects = projects,
+            items = itemList
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), IdeaDetailUiState())
 
@@ -58,10 +75,40 @@ class IdeaDetailViewModel @Inject constructor(
             return
         }
         viewModelScope.launch {
-            val idea = ideaRepository.getById(ideaId)
-            if (idea != null) {
-                editing.value = idea
-                ideaRepository.observeTagsForIdea(ideaId).collect { tags.value = it }
+            val idea = ideaRepository.getById(ideaId) ?: return@launch
+            editing.value = idea
+            observe(ideaId)
+        }
+    }
+
+    /**
+     * Подписки на связанные данные: теги, коллекция и поля, которые пишут фоновые задачи
+     * (обложка, название и автор из превью). Эти поля синхронизируются в редактируемую копию,
+     * иначе сохранение заголовка перезаписало бы обложку старым значением.
+     */
+    private fun observe(ideaId: Long) {
+        if (observedIdeaId == ideaId) return
+        observedIdeaId = ideaId
+        viewModelScope.launch {
+            ideaRepository.observeTagsForIdea(ideaId).collect { tags.value = it }
+        }
+        viewModelScope.launch {
+            ideaRepository.observeItems(ideaId).collect { items.value = it }
+        }
+        viewModelScope.launch {
+            ideaRepository.observeById(ideaId).collect { fresh ->
+                val current = editing.value
+                if (fresh != null && current != null && current.id == fresh.id) {
+                    editing.value = current.copy(
+                        url = fresh.url,
+                        normalizedUrl = fresh.normalizedUrl,
+                        sourceType = fresh.sourceType,
+                        sourceTitle = fresh.sourceTitle,
+                        sourceAuthor = fresh.sourceAuthor,
+                        thumbnailPath = fresh.thumbnailPath,
+                        previewStatus = fresh.previewStatus
+                    )
+                }
             }
         }
     }
@@ -70,8 +117,8 @@ class IdeaDetailViewModel @Inject constructor(
         val current = editing.value ?: return
         val updated = transform(current)
         editing.value = updated
-        saving.value = true
         if (updated.id > 0) {
+            saving.value = true
             viewModelScope.launch { save(updated) }
         }
     }
@@ -81,18 +128,76 @@ class IdeaDetailViewModel @Inject constructor(
         saving.value = false
     }
 
+    /** Для новой идеи сохраняет черновик в БД, чтобы к нему можно было добавлять элементы. */
+    private suspend fun ensureSaved(): IdeaEntity? {
+        val current = editing.value ?: return null
+        if (current.id > 0) return current
+        val id = ideaRepository.saveIdea(current)
+        val saved = ideaRepository.getById(id) ?: return null
+        editing.value = saved
+        observe(id)
+        return saved
+    }
+
     fun saveNew(onCreated: (Long) -> Unit) {
-        val idea = editing.value ?: return
         viewModelScope.launch {
-            val id = ideaRepository.saveIdea(idea)
-            if (idea.url != null) FetchPreviewWorker.enqueue(contextRef, id, idea.url)
-            onCreated(id)
+            val saved = ensureSaved() ?: return@launch
+            onCreated(saved.id)
         }
     }
 
-    private lateinit var contextRef: android.content.Context
+    fun addLink(raw: String, onResult: (AddLinkResult) -> Unit) {
+        val url = UrlParser.extractUrls(raw).firstOrNull()
+        if (url == null) {
+            onResult(AddLinkResult.INVALID)
+            return
+        }
+        viewModelScope.launch {
+            val idea = ensureSaved() ?: return@launch
+            val itemId = ideaRepository.addLink(idea.id, url)
+            if (itemId == null) {
+                onResult(AddLinkResult.DUPLICATE)
+            } else {
+                FetchPreviewWorker.enqueue(appContext, itemId, url)
+                onResult(AddLinkResult.ADDED)
+            }
+        }
+    }
 
-    fun attach(context: android.content.Context) { contextRef = context.applicationContext }
+    fun addMedia(uris: List<Uri>) {
+        if (uris.isEmpty()) return
+        viewModelScope.launch {
+            val idea = ensureSaved() ?: return@launch
+            uris.forEach { uri ->
+                val stored = mediaStore.importUri(uri) ?: return@forEach
+                ideaRepository.addMediaItem(
+                    ideaId = idea.id,
+                    kind = if (stored.mime.startsWith("video/")) ItemKind.VIDEO else ItemKind.IMAGE,
+                    path = stored.path,
+                    mime = stored.mime,
+                    sizeBytes = stored.sizeBytes,
+                    durationMs = stored.durationMs,
+                    thumbPath = stored.thumbPath,
+                    title = stored.displayName
+                )
+            }
+        }
+    }
+
+    fun deleteItem(itemId: Long) {
+        viewModelScope.launch {
+            val removed = ideaRepository.deleteItem(itemId) ?: return@launch
+            withContext(Dispatchers.IO) {
+                mediaStore.deleteFiles(listOf(removed.path, removed.thumbnailPath))
+            }
+        }
+    }
+
+    fun setCover(item: IdeaItemEntity) {
+        val thumb = item.thumbnailPath ?: return
+        val ideaId = editing.value?.id ?: return
+        viewModelScope.launch { ideaRepository.setCover(ideaId, thumb) }
+    }
 
     fun delete() {
         val idea = editing.value ?: return
@@ -126,5 +231,6 @@ data class IdeaDetailUiState(
     val idea: IdeaEntity? = null,
     val saving: Boolean = false,
     val tags: List<TagEntity> = emptyList(),
-    val projects: List<com.vaultbox.app.data.local.entity.ProjectEntity> = emptyList()
+    val projects: List<ProjectEntity> = emptyList(),
+    val items: List<IdeaItemEntity> = emptyList()
 )

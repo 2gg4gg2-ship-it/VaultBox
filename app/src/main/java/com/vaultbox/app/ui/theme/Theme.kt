@@ -17,38 +17,51 @@ import androidx.compose.ui.unit.sp
 import androidx.core.view.WindowCompat
 import com.vaultbox.app.domain.model.ThemeMode
 
-val Accent = Color(0xFF3B6FF6)
-val AccentDim = Color(0xFF2350C8)
-val AmoledBlack = Color(0xFF000000)
-val Graphite = Color(0xFF0B0B0D)
-val GraphiteSurface = Color(0xFF15161A)
-val GraphiteElevated = Color(0xFF1D1F25)
+// Монохромная палитра в стиле Kairema: тихо, точно, быстро.
+// Акцент — белый, текст на нём — чёрный. Цветные статусы используются точечно.
+val AmoledBlack = Color(0xFF000000)     // bg/base
+val Surface1 = Color(0xFF14161B)        // карточки
+val Surface2 = Color(0xFF1D2027)        // поднятые элементы, инпуты, чипы, модальные окна
+val Surface3 = Color(0xFF262A34)        // нажатие, выбранные чипы
+val Outline = Color(0xFF262A34)         // контуры
+val TextPrimary = Color(0xFFF2F4F8)
+val TextSecondary = Color(0xFF9AA3B2)
+val TextTertiary = Color(0xFF6B7385)
+val StatusNew = Color(0xFFFFFFFF)
+val StatusInProgress = Color(0xFFFFC857)
+val StatusDone = Color(0xFF3DD68C)
+val StatusRejected = Color(0xFF6B7385)
+val StatusError = Color(0xFFFF5A5F)
 
 private val DarkScheme = darkColorScheme(
-    primary = Accent,
-    onPrimary = Color.White,
-    primaryContainer = AccentDim,
-    onPrimaryContainer = Color.White,
-    secondary = Color(0xFF8AB0FF),
-    background = Graphite,
-    onBackground = Color(0xFFE7E8EC),
-    surface = Graphite,
-    onSurface = Color(0xFFE7E8EC),
-    surfaceVariant = GraphiteSurface,
-    onSurfaceVariant = Color(0xFFB4B7C0),
-    outline = Color(0xFF3A3D46)
-)
-
-private val AmoledScheme = DarkScheme.copy(
+    primary = Color.White,
+    onPrimary = AmoledBlack,
+    primaryContainer = Surface3,
+    onPrimaryContainer = TextPrimary,
+    secondary = TextSecondary,
+    onSecondary = AmoledBlack,
+    secondaryContainer = Surface3,
+    onSecondaryContainer = TextPrimary,
     background = AmoledBlack,
+    onBackground = TextPrimary,
     surface = AmoledBlack,
-    surfaceVariant = Color(0xFF111214)
+    onSurface = TextPrimary,
+    surfaceVariant = Surface1,
+    onSurfaceVariant = TextSecondary,
+    surfaceContainerLowest = AmoledBlack,
+    surfaceContainerLow = Surface1,
+    surfaceContainer = Surface1,
+    surfaceContainerHigh = Surface2,
+    surfaceContainerHighest = Surface3,
+    outline = Outline,
+    outlineVariant = Outline,
+    error = StatusError
 )
 
 private val LightScheme = lightColorScheme(
-    primary = Accent,
+    primary = Color(0xFF111111),
     onPrimary = Color.White,
-    background = Color(0xFFF7F7FA),
+    background = Color(0xFFF7F7F8),
     onBackground = Color(0xFF14151A),
     surface = Color.White,
     onSurface = Color(0xFF14151A),
@@ -75,11 +88,8 @@ fun VaultBoxTheme(mode: ThemeMode, content: @Composable () -> Unit) {
         ThemeMode.LIGHT -> false
         ThemeMode.SYSTEM -> isSystemInDarkTheme()
     }
-    val scheme = when {
-        mode == ThemeMode.AMOLED -> AmoledScheme
-        dark -> DarkScheme
-        else -> LightScheme
-    }
+    // Тёмная и AMOLED-тема совпадают: фон уже чистый чёрный
+    val scheme = if (dark) DarkScheme else LightScheme
     val view = LocalView.current
     if (!view.isInEditMode) {
         SideEffect {

@@ -250,4 +250,18 @@
     <string name="loading">Загрузка…</string>
     <string name="error_generic">Что-то пошло не так</string>
     <string name="error_retry">Повторить</string>
+    <!-- Коллекция идеи (v0.2.0) -->
+    <string name="collection_title">Коллекция референсов (%1$d)</string>
+    <string name="collection_add_link">+ Ссылка</string>
+    <string name="collection_add_media">+ Видео / Фото</string>
+    <string name="collection_empty">Пока пусто. Добавляйте ссылки и видео — они будут храниться внутри идеи.</string>
+    <string name="collection_set_cover">Сделать обложкой идеи</string>
+    <string name="collection_remove">Удалить из коллекции</string>
+    <string name="collection_link_hint">Ссылка (https://…)</string>
+    <string name="collection_invalid_link">Похоже, это не ссылка</string>
+    <string name="collection_duplicate">Эта ссылка уже есть в идее</string>
+    <string name="collection_open_failed">Не удалось открыть элемент</string>
+    <string name="share_target">Куда сохранить</string>
+    <string name="share_target_new">Новая идея</string>
+    <string name="share_media_count">Файлов: %1$d</string>
 </resources>

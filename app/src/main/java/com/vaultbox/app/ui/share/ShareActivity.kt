@@ -28,7 +28,6 @@ class ShareActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        viewModel.attachContext(applicationContext)
         viewModel.setOpenAfterCallback { ideaId ->
             startActivity(
                 Intent(this, MainActivity::class.java)
@@ -49,6 +48,7 @@ class ShareActivity : ComponentActivity() {
                     QuickSaveSheet(
                         state = state,
                         onSelectProject = viewModel::selectProject,
+                        onSelectTarget = viewModel::selectTarget,
                         onNoteChange = viewModel::setNote,
                         onTitleChange = viewModel::setTitle,
                         onSelectLink = viewModel::selectLink,

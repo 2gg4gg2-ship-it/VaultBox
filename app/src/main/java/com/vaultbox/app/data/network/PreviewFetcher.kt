@@ -1,5 +1,6 @@
 package com.vaultbox.app.data.network
 
+import com.vaultbox.app.core.url.SourceType
 import com.vaultbox.app.core.url.UrlParser
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
@@ -35,8 +36,8 @@ class PreviewFetcher @Inject constructor(private val client: OkHttpClient) {
         val normalized = UrlParser.normalize(url)
         if (!isSafeUrl(normalized)) return null
         return when (UrlParser.detectSource(normalized)) {
-            com.vaultbox.app.core.url.SourceType.YOUTUBE -> fetchYouTube(normalized)
-            com.vaultbox.app.core.url.SourceType.TIKTOK -> fetchTikTok(normalized)
+            SourceType.YOUTUBE -> fetchYouTube(normalized)
+            SourceType.TIKTOK -> fetchTikTok(normalized)
             else -> fetchOpenGraph(normalized)
         }
     }
@@ -49,10 +50,27 @@ class PreviewFetcher @Inject constructor(private val client: OkHttpClient) {
         return PreviewResult(oembed.title, oembed.author_name, oembed.thumbnail_url ?: fallback)
     }
 
+    /**
+     * Короткие ссылки vt./vm.tiktok.com сначала раскрываем в полный адрес видео:
+     * oEmbed по короткой ссылке часто не отвечает. Если oEmbed не дал данных, берём OpenGraph.
+     */
     private fun fetchTikTok(url: String): PreviewResult? {
-        val oembed = getJson("https://www.tiktok.com/oembed?url=${encode(url)}")
-        return oembed?.let { PreviewResult(it.title, it.author_name, it.thumbnail_url) }
+        val resolved = resolveRedirects(url)?.takeIf { isSafeUrl(it) } ?: url
+        val oembed = getJson("https://www.tiktok.com/oembed?url=${encode(resolved)}")
+        if (oembed != null && (oembed.title != null || oembed.thumbnail_url != null)) {
+            return PreviewResult(oembed.title, oembed.author_name, oembed.thumbnail_url)
+        }
+        return fetchOpenGraph(resolved)
     }
+
+    /** Возвращает итоговый адрес после редиректов. Тело ответа не читается. */
+    private fun resolveRedirects(url: String): String? = runCatching {
+        val request = Request.Builder()
+            .url(url)
+            .header("User-Agent", userAgent)
+            .build()
+        client.newCall(request).execute().use { response -> response.request.url.toString() }
+    }.getOrNull()
 
     private fun fetchOpenGraph(url: String): PreviewResult? {
         val html = getText(url, maxBytes = 512 * 1024) ?: return null

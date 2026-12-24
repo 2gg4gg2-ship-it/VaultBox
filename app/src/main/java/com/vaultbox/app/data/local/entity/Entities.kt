@@ -159,3 +159,45 @@ data class IdeaFtsEntity(
     val sourceAuthor: String,
     val tags: String
 )
+
+/** Типы элементов коллекции идеи. */
+object ItemKind {
+    const val LINK = "LINK"
+    const val VIDEO = "VIDEO"
+    const val IMAGE = "IMAGE"
+}
+
+/**
+ * Элемент коллекции («Избранное») внутри идеи: ссылка (LINK) или локальный файл (VIDEO / IMAGE).
+ * Файлы лежат в filesDir/media, миниатюры — в filesDir/thumbs.
+ */
+@Entity(
+    tableName = "idea_items",
+    foreignKeys = [
+        ForeignKey(
+            entity = IdeaEntity::class,
+            parentColumns = ["id"],
+            childColumns = ["ideaId"],
+            onDelete = ForeignKey.CASCADE
+        )
+    ],
+    indices = [Index("ideaId"), Index("normalizedUrl")]
+)
+data class IdeaItemEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val ideaId: Long,
+    val kind: String,
+    val url: String? = null,
+    val normalizedUrl: String? = null,
+    val sourceType: String = "WEB",
+    val path: String? = null,
+    val mime: String? = null,
+    val sizeBytes: Long = 0,
+    val durationMs: Long? = null,
+    val title: String = "",
+    val author: String? = null,
+    val thumbnailPath: String? = null,
+    val previewStatus: String = "PENDING",
+    val position: Int = 0,
+    val createdAt: Long = System.currentTimeMillis()
+)

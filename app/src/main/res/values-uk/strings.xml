@@ -233,4 +233,18 @@
     <string name="loading">Завантаження…</string>
     <string name="error_generic">Щось пішло не так</string>
     <string name="error_retry">Повторити</string>
+    <!-- Колекція ідеї (v0.2.0) -->
+    <string name="collection_title">Колекція референсів (%1$d)</string>
+    <string name="collection_add_link">+ Посилання</string>
+    <string name="collection_add_media">+ Відео / Фото</string>
+    <string name="collection_empty">Поки порожньо. Додавайте посилання та відео — вони зберігаються всередині ідеї.</string>
+    <string name="collection_set_cover">Зробити обкладинкою ідеї</string>
+    <string name="collection_remove">Видалити з колекції</string>
+    <string name="collection_link_hint">Посилання (https://…)</string>
+    <string name="collection_invalid_link">Схоже, це не посилання</string>
+    <string name="collection_duplicate">Це посилання вже є в ідеї</string>
+    <string name="collection_open_failed">Не вдалося відкрити елемент</string>
+    <string name="share_target">Куди зберегти</string>
+    <string name="share_target_new">Нова ідея</string>
+    <string name="share_media_count">Файлів: %1$d</string>
 </resources>

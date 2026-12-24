@@ -233,4 +233,18 @@
     <string name="loading">Loading…</string>
     <string name="error_generic">Something went wrong</string>
     <string name="error_retry">Retry</string>
+    <!-- Idea collection (v0.2.0) -->
+    <string name="collection_title">Reference collection (%1$d)</string>
+    <string name="collection_add_link">+ Link</string>
+    <string name="collection_add_media">+ Video / Photo</string>
+    <string name="collection_empty">Nothing here yet. Add links and videos — they stay inside this idea.</string>
+    <string name="collection_set_cover">Set as idea cover</string>
+    <string name="collection_remove">Remove from collection</string>
+    <string name="collection_link_hint">Link (https://…)</string>
+    <string name="collection_invalid_link">This doesn\'t look like a link</string>
+    <string name="collection_duplicate">This link is already in the idea</string>
+    <string name="collection_open_failed">Couldn\'t open this item</string>
+    <string name="share_target">Save to</string>
+    <string name="share_target_new">New idea</string>
+    <string name="share_media_count">Files: %1$d</string>
 </resources>

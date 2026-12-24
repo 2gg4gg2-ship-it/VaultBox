@@ -7,6 +7,7 @@ import com.vaultbox.app.core.text.SearchText
 import com.vaultbox.app.core.url.UrlParser
 import com.vaultbox.app.data.local.dao.ProjectCount
 import com.vaultbox.app.data.local.entity.IdeaEntity
+import com.vaultbox.app.data.local.entity.ItemKind
 import com.vaultbox.app.data.local.entity.ProjectEntity
 import com.vaultbox.app.data.repository.IdeaRepository
 import com.vaultbox.app.data.repository.ProjectRepository
@@ -76,15 +77,21 @@ class HomeViewModel @Inject constructor(
                 previewStatus = if (link != null) "PENDING" else "OK"
             )
             val id = ideaRepository.saveIdea(idea)
-            if (link != null) FetchPreviewWorker.enqueue(context, id, link)
+            if (link != null) {
+                ideaRepository.addLink(id, link)?.let { itemId ->
+                    FetchPreviewWorker.enqueue(context, itemId, link)
+                }
+            }
             onSaved(title)
         }
     }
 
+    /** Повторно загружает превью основной ссылки идеи. */
     fun retryPreview(idea: IdeaEntity) {
-        val url = idea.url ?: return
         viewModelScope.launch {
-            FetchPreviewWorker.enqueue(context, idea.id, url)
+            val link = ideaRepository.getItems(idea.id)
+                .firstOrNull { it.kind == ItemKind.LINK && it.url != null } ?: return@launch
+            FetchPreviewWorker.enqueue(context, link.id, link.url.orEmpty())
         }
     }
 }

@@ -120,4 +120,28 @@ interface IdeaDao {
 
     @Query("DELETE FROM attachments WHERE id = :id")
     suspend fun deleteAttachment(id: Long)
+    @Query("UPDATE ideas SET thumbnailPath = :thumb, updatedAt = :now WHERE id = :id")
+    suspend fun setThumbnail(id: Long, thumb: String?, now: Long)
+
+    @Query(
+        "UPDATE ideas SET thumbnailPath = :thumb, updatedAt = :now " +
+            "WHERE id = :id AND (thumbnailPath IS NULL OR thumbnailPath = '')"
+    )
+    suspend fun setThumbnailIfMissing(id: Long, thumb: String, now: Long)
+
+    @Query("UPDATE ideas SET url = :url, normalizedUrl = :normalizedUrl, sourceType = :sourceType, updatedAt = :now WHERE id = :id")
+    suspend fun setPrimaryLink(id: Long, url: String?, normalizedUrl: String?, sourceType: String, now: Long)
+
+    @Query(
+        "UPDATE ideas SET sourceTitle = COALESCE(:title, sourceTitle), sourceAuthor = COALESCE(:author, sourceAuthor), " +
+            "title = CASE WHEN title = '' THEN COALESCE(:title, '') ELSE title END, previewStatus = 'OK', " +
+            "updatedAt = :now WHERE id = :id"
+    )
+    suspend fun applyLinkMeta(id: Long, title: String?, author: String?, now: Long)
+
+    @Query(
+        "SELECT * FROM ideas WHERE deletedAt IS NULL AND isArchived = 0 AND projectId = :projectId " +
+            "ORDER BY updatedAt DESC LIMIT :limit"
+    )
+    suspend fun recentInProject(projectId: Long, limit: Int): List<IdeaEntity>
 }

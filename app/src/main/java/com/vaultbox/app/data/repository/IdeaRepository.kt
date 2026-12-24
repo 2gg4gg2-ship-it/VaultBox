@@ -6,11 +6,14 @@ import com.vaultbox.app.core.text.SearchText
 import com.vaultbox.app.core.url.UrlParser
 import com.vaultbox.app.data.local.VaultBoxDatabase
 import com.vaultbox.app.data.local.dao.IdeaDao
+import com.vaultbox.app.data.local.dao.ItemDao
 import com.vaultbox.app.data.local.dao.SearchDao
 import com.vaultbox.app.data.local.dao.TagDao
 import com.vaultbox.app.data.local.entity.IdeaEntity
 import com.vaultbox.app.data.local.entity.IdeaFtsEntity
+import com.vaultbox.app.data.local.entity.IdeaItemEntity
 import com.vaultbox.app.data.local.entity.IdeaTagEntity
+import com.vaultbox.app.data.local.entity.ItemKind
 import com.vaultbox.app.data.local.entity.TagEntity
 import kotlinx.coroutines.flow.Flow
 import javax.inject.Inject
@@ -19,6 +22,7 @@ import javax.inject.Singleton
 @Singleton
 class IdeaRepository @Inject constructor(
     private val ideaDao: IdeaDao,
+    private val itemDao: ItemDao,
     private val tagDao: TagDao,
     private val searchDao: SearchDao,
     private val db: VaultBoxDatabase
@@ -36,7 +40,12 @@ class IdeaRepository @Inject constructor(
     fun pagingByFolder(projectId: Long, folderId: Long?): PagingSource<Int, IdeaEntity> =
         ideaDao.pagingByFolder(projectId, folderId)
 
-    suspend fun findByUrl(normalizedUrl: String): List<IdeaEntity> = ideaDao.findByNormalizedUrl(normalizedUrl)
+    /** Идеи с такой ссылкой: как основной ссылкой, так и элементом коллекции. */
+    suspend fun findByUrl(normalizedUrl: String): List<IdeaEntity> {
+        val direct = ideaDao.findByNormalizedUrl(normalizedUrl)
+        val viaItems = getByIds(itemDao.ideaIdsByLink(normalizedUrl))
+        return (direct + viaItems).distinctBy { it.id }
+    }
 
     /** Атомарное сохранение идеи + обновление FTS-индекса. */
     suspend fun saveIdea(idea: IdeaEntity, tagNames: List<String> = emptyList()): Long =
@@ -139,26 +148,13 @@ class IdeaRepository @Inject constructor(
     suspend fun move(ids: List<Long>, projectId: Long, folderId: Long?) =
         ideaDao.move(ids, projectId, folderId, System.currentTimeMillis())
 
-    fun observeAttachments(ideaId: Long) = ideaDao.observeAttachments(ideaId)
-
     suspend fun searchByFts(ftsQuery: String): List<Long> = searchDao.searchIds(ftsQuery)
 
     suspend fun getByIds(ids: List<Long>): List<IdeaEntity> =
         if (ids.isEmpty()) emptyList() else ideaDao.getByIds(ids)
 
-    suspend fun addAttachment(ideaId: Long, type: String, path: String, mime: String, sizeBytes: Long) {
-        ideaDao.insertAttachment(
-            com.vaultbox.app.data.local.entity.AttachmentEntity(
-                ideaId = ideaId, type = type, path = path, mime = mime, sizeBytes = sizeBytes
-            )
-        )
-    }
-
     suspend fun markPreviewFailed(ideaId: Long) =
         ideaDao.setPreviewStatus(ideaId, "FAILED", System.currentTimeMillis())
-
-    suspend fun applyPreview(ideaId: Long, thumbPath: String?, title: String?, author: String?) =
-        ideaDao.applyPreview(ideaId, thumbPath, title, author, System.currentTimeMillis())
 
     suspend fun setFallbackTitle(ideaId: Long, url: String) {
         val idea = ideaDao.getById(ideaId) ?: return
@@ -182,4 +178,132 @@ class IdeaRepository @Inject constructor(
         ),
         tagDao.getTagsForIdea(idea.id).map { it.name }
     )
+
+    suspend fun recentInProject(projectId: Long, limit: Int = 8): List<IdeaEntity> =
+        ideaDao.recentInProject(projectId, limit)
+
+    // ---------- Коллекция элементов идеи ----------
+
+    fun observeItems(ideaId: Long): Flow<List<IdeaItemEntity>> = itemDao.observeByIdea(ideaId)
+
+    suspend fun getItem(itemId: Long): IdeaItemEntity? = itemDao.getById(itemId)
+
+    suspend fun getItems(ideaId: Long): List<IdeaItemEntity> = itemDao.byIdea(ideaId)
+
+    /**
+     * Добавляет ссылку в коллекцию. Если идея ещё без основной ссылки, эта ссылка становится основной.
+     * Возвращает id нового элемента или null, если такая ссылка уже есть в этой идее.
+     */
+    suspend fun addLink(ideaId: Long, rawUrl: String, sourceTitle: String? = null): Long? =
+        db.withTransaction<Long?> {
+            val url = UrlParser.trimTrailing(rawUrl.trim())
+            val normalized = UrlParser.normalize(url)
+            if (itemDao.findLink(ideaId, normalized) != null) return@withTransaction null
+            val now = System.currentTimeMillis()
+            val sourceType = UrlParser.detectSource(url).name
+            val id = itemDao.insert(
+                IdeaItemEntity(
+                    ideaId = ideaId,
+                    kind = ItemKind.LINK,
+                    url = url,
+                    normalizedUrl = normalized,
+                    sourceType = sourceType,
+                    title = sourceTitle?.trim().orEmpty(),
+                    previewStatus = "PENDING",
+                    position = itemDao.nextPosition(ideaId),
+                    createdAt = now
+                )
+            )
+            val idea = ideaDao.getById(ideaId)
+            if (idea != null && idea.url.isNullOrBlank()) {
+                ideaDao.setPrimaryLink(ideaId, url, normalized, sourceType, now)
+            }
+            id
+        }
+
+    /** Добавляет локальный файл (фото или видео) в коллекцию. Возвращает id элемента. */
+    suspend fun addMediaItem(
+        ideaId: Long,
+        kind: String,
+        path: String,
+        mime: String,
+        sizeBytes: Long,
+        durationMs: Long?,
+        thumbPath: String?,
+        title: String
+    ): Long = db.withTransaction {
+        val now = System.currentTimeMillis()
+        val id = itemDao.insert(
+            IdeaItemEntity(
+                ideaId = ideaId,
+                kind = kind,
+                sourceType = "FILE",
+                path = path,
+                mime = mime,
+                sizeBytes = sizeBytes,
+                durationMs = durationMs,
+                title = title,
+                thumbnailPath = thumbPath,
+                previewStatus = "OK",
+                position = itemDao.nextPosition(ideaId),
+                createdAt = now
+            )
+        )
+        if (thumbPath != null) ideaDao.setThumbnailIfMissing(ideaId, thumbPath, now)
+        id
+    }
+
+    /**
+     * Удаляет элемент и поправляет основную ссылку и обложку идеи, если они ссылались на него.
+     * Возвращает удалённый элемент, чтобы вызывающий код удалил файлы с диска.
+     */
+    suspend fun deleteItem(itemId: Long): IdeaItemEntity? = db.withTransaction<IdeaItemEntity?> {
+        val item = itemDao.getById(itemId) ?: return@withTransaction null
+        itemDao.delete(itemId)
+        val now = System.currentTimeMillis()
+        val idea = ideaDao.getById(item.ideaId)
+        if (idea != null) {
+            val remaining = itemDao.byIdea(item.ideaId)
+            if (item.kind == ItemKind.LINK && idea.normalizedUrl != null && idea.normalizedUrl == item.normalizedUrl) {
+                val next = remaining.firstOrNull { it.kind == ItemKind.LINK }
+                ideaDao.setPrimaryLink(item.ideaId, next?.url, next?.normalizedUrl, next?.sourceType ?: "WEB", now)
+            }
+            if (item.thumbnailPath != null && idea.thumbnailPath == item.thumbnailPath) {
+                val nextThumb = remaining.firstOrNull { !it.thumbnailPath.isNullOrBlank() }?.thumbnailPath
+                ideaDao.setThumbnail(item.ideaId, nextThumb, now)
+            }
+        }
+        item
+    }
+
+    /** Делает миниатюру элемента обложкой всей идеи. */
+    suspend fun setCover(ideaId: Long, thumb: String) {
+        ideaDao.setThumbnail(ideaId, thumb, System.currentTimeMillis())
+    }
+
+    /** Записывает результаты фоновой загрузки превью для элемента коллекции. */
+    suspend fun applyItemPreview(itemId: Long, thumbPath: String?, title: String?, author: String?) {
+        db.withTransaction<Unit> {
+            val now = System.currentTimeMillis()
+            val item = itemDao.getById(itemId) ?: return@withTransaction
+            itemDao.update(
+                item.copy(
+                    thumbnailPath = thumbPath ?: item.thumbnailPath,
+                    title = if (item.title.isBlank()) title.orEmpty() else item.title,
+                    author = author ?: item.author,
+                    previewStatus = "OK"
+                )
+            )
+            if (thumbPath != null) ideaDao.setThumbnailIfMissing(item.ideaId, thumbPath, now)
+            val idea = ideaDao.getById(item.ideaId) ?: return@withTransaction
+            val isPrimary = item.kind == ItemKind.LINK &&
+                idea.normalizedUrl != null && idea.normalizedUrl == item.normalizedUrl
+            if (isPrimary) ideaDao.applyLinkMeta(item.ideaId, title, author, now)
+        }
+    }
+
+    suspend fun markItemFailed(itemId: Long) {
+        val item = itemDao.getById(itemId) ?: return
+        itemDao.update(item.copy(previewStatus = "FAILED"))
+    }
 }

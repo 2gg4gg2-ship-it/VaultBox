@@ -1,10 +1,12 @@
 package com.vaultbox.app.ui.share
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -13,7 +15,6 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
@@ -35,6 +36,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -43,11 +45,14 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import coil.compose.AsyncImage
 import com.vaultbox.app.R
+import java.io.File
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun QuickSaveSheet(
     state: ShareUiState,
     onSelectProject: (Long) -> Unit,
+    onSelectTarget: (Long?) -> Unit,
     onNoteChange: (String) -> Unit,
     onTitleChange: (String) -> Unit,
     onSelectLink: (Int) -> Unit,
@@ -77,7 +82,7 @@ fun QuickSaveSheet(
             return@Column
         }
 
-        // Превью
+        // Превью: локальная миниатюра (путь) или удалённая обложка (URL)
         Row(
             modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically
@@ -92,7 +97,7 @@ fun QuickSaveSheet(
                 val image = state.previewImage
                 if (image != null) {
                     AsyncImage(
-                        model = image,
+                        model = if (image.startsWith("/")) File(image) else image,
                         contentDescription = null,
                         contentScale = ContentScale.Crop,
                         modifier = Modifier.size(72.dp)
@@ -117,15 +122,22 @@ fun QuickSaveSheet(
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
+                if (state.mediaCount > 0) {
+                    Text(
+                        text = stringResource(R.string.share_media_count, state.mediaCount),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
             }
         }
 
         if (state.links.size > 1) {
             Spacer(Modifier.height(8.dp))
             Text(stringResource(R.string.share_link_choice), style = MaterialTheme.typography.labelLarge)
-            Row(
-                modifier = Modifier.horizontalScroll(rememberScrollState()),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 state.links.forEachIndexed { index, link ->
                     FilterChip(
@@ -140,9 +152,9 @@ fun QuickSaveSheet(
         Spacer(Modifier.height(12.dp))
         Text(stringResource(R.string.share_project), style = MaterialTheme.typography.labelLarge)
         Spacer(Modifier.height(4.dp))
-        Row(
-            modifier = Modifier.horizontalScroll(rememberScrollState()),
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        FlowRow(
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             state.projects.forEach { project ->
                 val selected = project.id == state.selectedProjectId
@@ -152,12 +164,40 @@ fun QuickSaveSheet(
                     leadingIcon = {
                         Box(
                             modifier = Modifier
-                                .size(12.dp)
+                                .size(10.dp)
                                 .clip(CircleShape)
-                                .background(androidx.compose.ui.graphics.Color(project.colorArgb))
+                                .background(Color(project.colorArgb))
                         )
                     },
-                    border = if (selected) androidx.compose.foundation.BorderStroke(2.dp, MaterialTheme.colorScheme.primary) else null
+                    border = if (selected) BorderStroke(2.dp, MaterialTheme.colorScheme.primary) else null
+                )
+            }
+        }
+
+        // Куда сохранить: новая идея или одна из последних идей выбранного проекта
+        Spacer(Modifier.height(12.dp))
+        Text(stringResource(R.string.share_target), style = MaterialTheme.typography.labelLarge)
+        Spacer(Modifier.height(4.dp))
+        FlowRow(
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            FilterChip(
+                selected = state.targetIdeaId == null,
+                onClick = { onSelectTarget(null) },
+                label = { Text(stringResource(R.string.share_target_new)) }
+            )
+            state.recentIdeas.forEach { idea ->
+                FilterChip(
+                    selected = state.targetIdeaId == idea.id,
+                    onClick = { onSelectTarget(idea.id) },
+                    label = {
+                        Text(
+                            text = idea.title.ifBlank { stringResource(R.string.share_untitled) },
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
                 )
             }
         }
