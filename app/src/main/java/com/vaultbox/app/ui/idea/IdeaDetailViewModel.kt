@@ -78,6 +78,10 @@ class IdeaDetailViewModel @Inject constructor(
             val idea = ideaRepository.getById(ideaId) ?: return@launch
             editing.value = idea
             observe(ideaId)
+            // Старая или импортированная ссылка без записи в коллекции переносится и загружает превью.
+            ideaRepository.ensureLinkItem(ideaId)?.let { (itemId, url) ->
+                FetchPreviewWorker.enqueue(appContext, itemId, url)
+            }
         }
     }
 
@@ -211,10 +215,42 @@ class IdeaDetailViewModel @Inject constructor(
         viewModelScope.launch { ideaRepository.archive(listOf(idea.id), true) }
     }
 
+    /** Дубликат получает копии всех элементов коллекции: ссылки и файлы. */
     fun duplicate(onCreated: (Long) -> Unit) {
         val idea = editing.value ?: return
         if (idea.id <= 0) return
-        viewModelScope.launch { onCreated(ideaRepository.duplicate(idea)) }
+        viewModelScope.launch {
+            val newId = ideaRepository.duplicate(idea)
+            val copiedThumbs = copyItems(idea.id, newId)
+            if (idea.thumbnailPath != null) copiedThumbs.firstOrNull()?.let { ideaRepository.setCover(newId, it) }
+            onCreated(newId)
+        }
+    }
+
+    /** Копирует элементы коллекции в другую идею. Возвращает пути миниатюр копий. */
+    private suspend fun copyItems(fromId: Long, toId: Long): List<String> {
+        val thumbs = mutableListOf<String>()
+        ideaRepository.getItems(fromId).forEach { item ->
+            val (newPath, newThumb) = mediaStore.copyMedia(item.path, item.thumbnailPath)
+            if (newThumb != null) thumbs.add(newThumb)
+            if (item.kind == ItemKind.LINK) {
+                val url = item.url ?: return@forEach
+                val newItemId = ideaRepository.addLink(toId, url, item.title.takeIf { it.isNotBlank() }) ?: return@forEach
+                ideaRepository.applyItemPreview(newItemId, newThumb, item.title, item.author)
+            } else if (newPath != null) {
+                ideaRepository.addMediaItem(
+                    ideaId = toId,
+                    kind = item.kind,
+                    path = newPath,
+                    mime = item.mime.orEmpty(),
+                    sizeBytes = item.sizeBytes,
+                    durationMs = item.durationMs,
+                    thumbPath = newThumb,
+                    title = item.title
+                )
+            }
+        }
+        return thumbs
     }
 
     fun addTag(name: String) {

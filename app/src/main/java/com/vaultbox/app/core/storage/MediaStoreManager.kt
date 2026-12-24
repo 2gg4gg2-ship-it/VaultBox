@@ -161,6 +161,23 @@ class MediaStoreManager @Inject constructor(@ApplicationContext private val cont
         BitmapFactory.decodeFile(file.absolutePath, options)
     }.getOrNull()
 
+    /** Копирует файл и миниатюру в новые файлы, чтобы у дубликата не было общих путей с оригиналом. */
+    suspend fun copyMedia(path: String?, thumb: String?): Pair<String?, String?> = withContext(Dispatchers.IO) {
+        try {
+            Pair(path?.let { copyInto(it, mediaDir) }, thumb?.let { copyInto(it, thumbDir) })
+        } catch (e: Exception) {
+            Pair<String?, String?>(null, null)
+        }
+    }
+
+    private fun copyInto(source: String, dir: File): String? {
+        val file = File(source)
+        if (!file.exists()) return null
+        val target = File(dir, "${UUID.randomUUID()}.${file.extension}")
+        file.copyTo(target)
+        return target.absolutePath
+    }
+
     fun cacheSizeBytes(): Long {
         fun size(dir: File): Long = dir.walkBottomUp().filter { it.isFile }.sumOf { it.length() }
         return size(thumbDir)

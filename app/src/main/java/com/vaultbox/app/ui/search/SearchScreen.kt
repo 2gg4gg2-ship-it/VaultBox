@@ -2,6 +2,8 @@ package com.vaultbox.app.ui.search
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -25,6 +27,7 @@ import com.vaultbox.app.ui.common.EmptyState
 import com.vaultbox.app.ui.common.IdeaCard
 import com.vaultbox.app.ui.common.LoadingState
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun SearchScreen(
     onOpenIdea: (Long) -> Unit,
@@ -57,7 +60,10 @@ fun SearchScreen(
                         style = MaterialTheme.typography.titleSmall,
                         modifier = Modifier.padding(top = 16.dp, bottom = 8.dp)
                     )
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
                         state.recentSearches.take(5).forEach { recent ->
                             AssistChip(onClick = { viewModel.useRecent(recent) }, label = { Text(recent) })
                         }

@@ -6,7 +6,7 @@ import kotlinx.serialization.Serializable
 data class BackupFile(
     val formatVersion: Int = 1,
     val exportedAt: Long = 0L,
-    val appVersion: String = "0.1.0",
+    val appVersion: String = "0.3.0",
     val projects: List<BackupProject> = emptyList(),
     val folders: List<BackupFolder> = emptyList(),
     val ideas: List<BackupIdea> = emptyList(),
@@ -53,7 +53,22 @@ data class BackupIdea(
     val updatedAt: Long = 0L,
     val remindAt: Long? = null,
     val tags: List<String> = emptyList(),
-    val attachmentPaths: List<String> = emptyList()
+    val attachmentPaths: List<String> = emptyList(),
+    /** Элементы коллекции: ссылки переносятся полностью, медиа — только метаданные (файлы нужен ZIP-бэкап). */
+    val items: List<BackupItem> = emptyList()
+)
+
+@Serializable
+data class BackupItem(
+    val kind: String,
+    val url: String? = null,
+    val title: String = "",
+    val sourceType: String = "WEB",
+    val mime: String? = null,
+    val sizeBytes: Long = 0,
+    val durationMs: Long? = null,
+    val position: Int = 0,
+    val createdAt: Long = 0L
 )
 
 @Serializable

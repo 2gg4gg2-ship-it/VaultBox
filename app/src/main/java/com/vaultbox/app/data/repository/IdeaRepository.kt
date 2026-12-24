@@ -306,4 +306,15 @@ class IdeaRepository @Inject constructor(
         val item = itemDao.getById(itemId) ?: return
         itemDao.update(item.copy(previewStatus = "FAILED"))
     }
+    /**
+     * Идея с основной ссылкой (ideas.url), у которой нет такой записи в коллекции
+     * (импорт JSON, старые данные), получает её здесь. Дубликаты не создаются, поэтому
+     * повторный вызов безопасен. Возвращает (id элемента, url), если элемент добавлен.
+     */
+    suspend fun ensureLinkItem(ideaId: Long): Pair<Long, String>? {
+        val idea = ideaDao.getById(ideaId) ?: return null
+        val url = idea.url?.takeIf { it.isNotBlank() } ?: return null
+        val itemId = addLink(ideaId, url, idea.sourceTitle) ?: return null
+        return itemId to url
+    }
 }

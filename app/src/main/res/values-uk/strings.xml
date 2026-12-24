@@ -247,4 +247,14 @@
     <string name="share_target">Куди зберегти</string>
     <string name="share_target_new">Нова ідея</string>
     <string name="share_media_count">Файлів: %1$d</string>
+    <!-- v0.3.0 -->
+    <string name="viewer_close">Закрити</string>
+    <string name="viewer_open_external">Зовнішній плеєр</string>
+    <string name="collection_copy_link">Копіювати посилання</string>
+    <string name="idea_pin">Закріпити</string>
+    <string name="idea_unpin">Відкріпити</string>
+    <string name="idea_rename_title">Назва ідеї</string>
+    <string name="settings_card_language">Мова та збереження</string>
+    <string name="settings_card_media">Мережа і медіа</string>
+    <string name="settings_card_security">Безпека та дані</string>
 </resources>

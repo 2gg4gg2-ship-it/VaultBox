@@ -247,4 +247,14 @@
     <string name="share_target">Save to</string>
     <string name="share_target_new">New idea</string>
     <string name="share_media_count">Files: %1$d</string>
+    <!-- v0.3.0 -->
+    <string name="viewer_close">Close</string>
+    <string name="viewer_open_external">External player</string>
+    <string name="collection_copy_link">Copy link</string>
+    <string name="idea_pin">Pin</string>
+    <string name="idea_unpin">Unpin</string>
+    <string name="idea_rename_title">Idea title</string>
+    <string name="settings_card_language">Language and saving</string>
+    <string name="settings_card_media">Network and media</string>
+    <string name="settings_card_security">Security and data</string>
 </resources>

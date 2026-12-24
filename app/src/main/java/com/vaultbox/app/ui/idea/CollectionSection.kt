@@ -9,8 +9,9 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.matchParentSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -22,14 +23,16 @@ import androidx.compose.material.icons.filled.Link
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -41,6 +44,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.stringResource
@@ -51,21 +55,24 @@ import com.vaultbox.app.R
 import com.vaultbox.app.core.url.UrlParser
 import com.vaultbox.app.data.local.entity.IdeaItemEntity
 import com.vaultbox.app.data.local.entity.ItemKind
+import com.vaultbox.app.ui.theme.Surface2
+import com.vaultbox.app.ui.theme.TextPrimary
 import java.io.File
 
-/** Блок «Коллекция референсов»: ссылки и локальные видео/фото внутри одной идеи. */
+/** Галерея «Коллекция референсов»: сетка 9:13 по умолчанию или список. */
 @Composable
 fun CollectionSection(
     items: List<IdeaItemEntity>,
     onAddLink: () -> Unit,
     onAddMedia: () -> Unit,
     onOpen: (IdeaItemEntity) -> Unit,
+    onCopyLink: (IdeaItemEntity) -> Unit,
     onSetCover: (IdeaItemEntity) -> Unit,
     onDelete: (IdeaItemEntity) -> Unit
 ) {
     var gridMode by rememberSaveable { mutableStateOf(true) }
 
-    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(
                 text = stringResource(R.string.collection_title, items.size),
@@ -73,23 +80,32 @@ fun CollectionSection(
                 modifier = Modifier.weight(1f)
             )
             FilterChip(
-                selected = !gridMode,
-                onClick = { gridMode = false },
-                label = { Text(stringResource(R.string.project_view_list)) }
-            )
-            Spacer(Modifier.width(8.dp))
-            FilterChip(
                 selected = gridMode,
                 onClick = { gridMode = true },
                 label = { Text(stringResource(R.string.project_view_grid)) }
             )
+            Spacer(Modifier.width(8.dp))
+            FilterChip(
+                selected = !gridMode,
+                onClick = { gridMode = false },
+                label = { Text(stringResource(R.string.project_view_list)) }
+            )
         }
 
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            OutlinedButton(onClick = onAddLink, modifier = Modifier.weight(1f)) {
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            Button(
+                onClick = onAddLink,
+                modifier = Modifier.weight(1f),
+                shape = RoundedCornerShape(percent = 50)
+            ) {
                 Text(stringResource(R.string.collection_add_link))
             }
-            OutlinedButton(onClick = onAddMedia, modifier = Modifier.weight(1f)) {
+            Button(
+                onClick = onAddMedia,
+                modifier = Modifier.weight(1f),
+                shape = RoundedCornerShape(percent = 50),
+                colors = ButtonDefaults.buttonColors(containerColor = Surface2, contentColor = TextPrimary)
+            ) {
                 Text(stringResource(R.string.collection_add_media))
             }
         }
@@ -104,14 +120,14 @@ fun CollectionSection(
             items.chunked(2).forEach { pair ->
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     pair.forEach { item ->
-                        CollectionTile(item, Modifier.weight(1f), onOpen, onSetCover, onDelete)
+                        CollectionTile(item, Modifier.weight(1f), onOpen, onCopyLink, onSetCover, onDelete)
                     }
                     if (pair.size == 1) Spacer(Modifier.weight(1f))
                 }
             }
         } else {
             items.forEach { item ->
-                CollectionRow(item, onOpen, onSetCover, onDelete)
+                CollectionRow(item, onOpen, onCopyLink, onSetCover, onDelete)
             }
         }
     }
@@ -153,44 +169,65 @@ private fun CollectionTile(
     item: IdeaItemEntity,
     modifier: Modifier,
     onOpen: (IdeaItemEntity) -> Unit,
+    onCopyLink: (IdeaItemEntity) -> Unit,
     onSetCover: (IdeaItemEntity) -> Unit,
     onDelete: (IdeaItemEntity) -> Unit
 ) {
-    Column(
+    val title = itemTitle(item)
+    Box(
         modifier = modifier
+            .aspectRatio(9f / 13f)
             .clip(RoundedCornerShape(16.dp))
             .background(MaterialTheme.colorScheme.surfaceVariant)
             .clickable { onOpen(item) }
     ) {
+        ItemThumb(item)
         Box(
             modifier = Modifier
+                .align(Alignment.BottomCenter)
                 .fillMaxWidth()
-                .aspectRatio(4f / 3f)
-                .background(MaterialTheme.colorScheme.surface),
-            contentAlignment = Alignment.Center
-        ) {
-            ItemPreview(item)
-        }
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(start = 10.dp, end = 2.dp, top = 6.dp, bottom = 6.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = itemTitle(item),
-                    style = MaterialTheme.typography.labelLarge,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis
-                )
-                Text(
-                    text = itemSubtitle(item),
-                    style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
+                .height(150.dp)
+                .background(Brush.verticalGradient(listOf(Color.Transparent, Color.Black.copy(alpha = 0.85f))))
+        )
+        if (item.kind == ItemKind.VIDEO) {
+            Box(
+                modifier = Modifier
+                    .align(Alignment.Center)
+                    .size(44.dp)
+                    .clip(CircleShape)
+                    .background(Color.Black.copy(alpha = 0.5f)),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(Icons.Default.PlayArrow, contentDescription = null, tint = Color.White)
             }
-            ItemMenu(item, onSetCover, onDelete)
+        }
+        SourceBadge(item, Modifier.align(Alignment.TopStart).padding(8.dp))
+        ItemMenu(
+            item = item,
+            modifier = Modifier.align(Alignment.TopEnd),
+            tint = Color.White,
+            onCopyLink = onCopyLink,
+            onSetCover = onSetCover,
+            onDelete = onDelete
+        )
+        Column(
+            modifier = Modifier
+                .align(Alignment.BottomStart)
+                .fillMaxWidth()
+                .padding(10.dp)
+        ) {
+            if (item.kind == ItemKind.VIDEO) {
+                item.durationMs?.let { ms ->
+                    Text(formatDuration(ms), style = MaterialTheme.typography.labelMedium, color = Color.White)
+                }
+            }
+            Text(
+                text = title,
+                style = MaterialTheme.typography.labelLarge,
+                color = Color.White,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis
+            )
         }
     }
 }
@@ -199,6 +236,7 @@ private fun CollectionTile(
 private fun CollectionRow(
     item: IdeaItemEntity,
     onOpen: (IdeaItemEntity) -> Unit,
+    onCopyLink: (IdeaItemEntity) -> Unit,
     onSetCover: (IdeaItemEntity) -> Unit,
     onDelete: (IdeaItemEntity) -> Unit
 ) {
@@ -218,7 +256,7 @@ private fun CollectionRow(
                 .background(MaterialTheme.colorScheme.surface),
             contentAlignment = Alignment.Center
         ) {
-            ItemPreview(item)
+            ItemThumb(item)
         }
         Spacer(Modifier.width(12.dp))
         Column(modifier = Modifier.weight(1f)) {
@@ -234,22 +272,41 @@ private fun CollectionRow(
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
         }
-        ItemMenu(item, onSetCover, onDelete)
+        ItemMenu(
+            item = item,
+            modifier = Modifier,
+            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+            onCopyLink = onCopyLink,
+            onSetCover = onSetCover,
+            onDelete = onDelete
+        )
     }
 }
 
 @Composable
 private fun ItemMenu(
     item: IdeaItemEntity,
+    modifier: Modifier,
+    tint: Color,
+    onCopyLink: (IdeaItemEntity) -> Unit,
     onSetCover: (IdeaItemEntity) -> Unit,
     onDelete: (IdeaItemEntity) -> Unit
 ) {
     var expanded by remember { mutableStateOf(false) }
-    Box {
+    Box(modifier = modifier) {
         IconButton(onClick = { expanded = true }) {
-            Icon(Icons.Default.MoreVert, contentDescription = null)
+            Icon(Icons.Default.MoreVert, contentDescription = null, tint = tint)
         }
         DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+            if (item.kind == ItemKind.LINK && !item.url.isNullOrBlank()) {
+                DropdownMenuItem(
+                    text = { Text(stringResource(R.string.collection_copy_link)) },
+                    onClick = {
+                        expanded = false
+                        onCopyLink(item)
+                    }
+                )
+            }
             if (!item.thumbnailPath.isNullOrBlank()) {
                 DropdownMenuItem(
                     text = { Text(stringResource(R.string.collection_set_cover)) },
@@ -271,42 +328,43 @@ private fun ItemMenu(
 }
 
 @Composable
-private fun BoxScope.ItemPreview(item: IdeaItemEntity) {
+private fun SourceBadge(item: IdeaItemEntity, modifier: Modifier) {
+    val label = when (item.kind) {
+        ItemKind.LINK -> item.sourceType
+        ItemKind.VIDEO -> stringResource(R.string.share_video)
+        else -> stringResource(R.string.share_image)
+    }
+    Surface(
+        modifier = modifier,
+        shape = RoundedCornerShape(8.dp),
+        color = Color.Black.copy(alpha = 0.6f)
+    ) {
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelMedium,
+            color = Color.White,
+            modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+        )
+    }
+}
+
+@Composable
+private fun BoxScope.ItemThumb(item: IdeaItemEntity) {
     val thumb = item.thumbnailPath
     if (!thumb.isNullOrBlank()) {
         AsyncImage(
             model = File(thumb),
             contentDescription = null,
             contentScale = ContentScale.Crop,
-            modifier = Modifier.fillMaxSize()
+            modifier = Modifier.matchParentSize()
         )
     } else {
         Icon(
             imageVector = if (item.kind == ItemKind.LINK) Icons.Default.Link else Icons.Default.Image,
             contentDescription = null,
-            tint = MaterialTheme.colorScheme.onSurfaceVariant
+            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.align(Alignment.Center).size(40.dp)
         )
-    }
-    if (item.kind == ItemKind.VIDEO) {
-        Box(
-            modifier = Modifier
-                .size(36.dp)
-                .clip(CircleShape)
-                .background(Color.Black.copy(alpha = 0.55f)),
-            contentAlignment = Alignment.Center
-        ) {
-            Icon(Icons.Default.PlayArrow, contentDescription = null, tint = Color.White)
-        }
-        item.durationMs?.let { ms ->
-            Text(
-                text = formatDuration(ms),
-                style = MaterialTheme.typography.labelMedium,
-                color = Color.White,
-                modifier = Modifier
-                    .align(Alignment.BottomEnd)
-                    .padding(6.dp)
-            )
-        }
     }
 }
 

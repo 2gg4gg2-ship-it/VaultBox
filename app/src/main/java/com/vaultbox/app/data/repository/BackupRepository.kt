@@ -1,9 +1,11 @@
 package com.vaultbox.app.data.repository
 
 import androidx.room.withTransaction
+import com.vaultbox.app.BuildConfig
 import com.vaultbox.app.core.text.SearchText
 import com.vaultbox.app.core.url.UrlParser
 import com.vaultbox.app.data.backup.BackupFile
+import com.vaultbox.app.data.backup.BackupItem
 import com.vaultbox.app.data.backup.BackupFolder
 import com.vaultbox.app.data.backup.BackupIdea
 import com.vaultbox.app.data.backup.BackupProject
@@ -54,6 +56,7 @@ class BackupRepository @Inject constructor(
         val projectNames = projects.associate { it.id to it.name }
 
         return BackupFile(
+            appVersion = BuildConfig.VERSION_NAME,
             exportedAt = System.currentTimeMillis(),
             projects = projects.map {
                 BackupProject(
@@ -85,7 +88,14 @@ class BackupRepository @Inject constructor(
                     createdAt = idea.createdAt,
                     updatedAt = idea.updatedAt,
                     remindAt = idea.remindAt,
-                    tags = tagDao.getTagsForIdea(idea.id).map { it.name }
+                    tags = tagDao.getTagsForIdea(idea.id).map { it.name },
+                    items = ideaRepository.getItems(idea.id).map { item ->
+                        BackupItem(
+                            kind = item.kind, url = item.url, title = item.title, sourceType = item.sourceType,
+                            mime = item.mime, sizeBytes = item.sizeBytes, durationMs = item.durationMs,
+                            position = item.position, createdAt = item.createdAt
+                        )
+                    }
                 )
             },
             tags = tags.map { BackupTag(it.name, it.colorArgb) }
@@ -114,6 +124,13 @@ class BackupRepository @Inject constructor(
         ideas.forEach { idea ->
             appendLine("## ${idea.title.ifBlank { "Без названия" }}")
             idea.url?.let { appendLine("<$it>") }
+            idea.items.forEach { item ->
+                if (item.kind == "LINK") {
+                    item.url?.let { url -> appendLine("- [${item.title.ifBlank { url }}]($url)") }
+                } else {
+                    appendLine("- ${if (item.kind == "VIDEO") "Видео" else "Фото"}: ${item.title}")
+                }
+            }
             if (idea.note.isNotBlank()) {
                 appendLine()
                 appendLine(idea.note)
@@ -213,6 +230,9 @@ class BackupRepository @Inject constructor(
                         )
                     )
                     if (idea.tags.isNotEmpty()) ideaRepository.setTags(id, idea.tags)
+                    idea.items.filter { it.kind == "LINK" }.forEach { item ->
+                        item.url?.let { url -> ideaRepository.addLink(id, url, item.title.takeIf { t -> t.isNotBlank() }) }
+                    }
                     ideaRepository.reindex(id)
                     added++
                 }.onFailure { errors++ }
