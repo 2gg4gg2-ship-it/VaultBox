@@ -1,0 +1,64 @@
+name: Build APK
+on:
+  push:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+
+      - name: Unpack update zip into repo
+        run: |
+          git config core.quotepath off
+          ZIP=$(git diff --name-only --diff-filter=AM HEAD~1 HEAD | grep -E '\.zip$' | head -1 || true)
+          if [ -z "$ZIP" ]; then
+            ZIP=$(ls -1 *.zip 2>/dev/null | head -1 || true)
+          fi
+          if [ -n "$ZIP" ] && [ -f "$ZIP" ]; then
+            echo "Unpacking: $ZIP"
+            rm -rf app settings.gradle.kts
+            unzip -qo "$ZIP"
+            rm -f ./*.zip
+            git config user.name "github-actions"
+            git config user.email "github-actions@users.noreply.github.com"
+            git add -A
+            git commit -m "Update sources from $ZIP" || true
+            git push
+          fi
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: 8.9
+
+      - name: Kotlin unit tests
+        continue-on-error: true
+        run: gradle testDebugUnitTest --no-daemon
+
+      - run: gradle assembleDebug --no-daemon
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: vaultbox-debug-apk
+          path: app/build/outputs/apk/debug/*.apk
+
+      - name: Publish release with APK
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          VER=$(grep -m1 'versionName' app/build.gradle.kts | sed -E 's/.*"([^"]+)".*/\1/')
+          cp "$(ls app/build/outputs/apk/debug/*.apk | head -1)" "VaultBox-$VER.apk"
+          NOTES=$(grep -m1 -F -A 30 "$VER" docs/CHANGELOG.md | cut -c1-1400 || echo "Release $VER")
+          gh release delete "v$VER" --yes --cleanup-tag 2>/dev/null || true
+          gh release create "v$VER" "VaultBox-$VER.apk" --title "VaultBox $VER" --notes "$NOTES" --target "$(git rev-parse HEAD)"
