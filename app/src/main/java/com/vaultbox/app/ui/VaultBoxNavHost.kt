@@ -13,6 +13,7 @@ import androidx.navigation.navArgument
 import com.vaultbox.app.ui.home.HomeScreen
 import com.vaultbox.app.ui.idea.IdeaDetailScreen
 import com.vaultbox.app.ui.onboarding.OnboardingScreen
+import com.vaultbox.app.ui.onboarding.OnboardingViewModel
 import com.vaultbox.app.ui.project.ProjectScreen
 import com.vaultbox.app.ui.projects.ProjectsScreen
 import com.vaultbox.app.ui.search.SearchScreen

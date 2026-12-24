@@ -145,7 +145,9 @@ class BackupRepository @Inject constructor(
                 ideaDao.allActive().forEach { ideaDao.deleteForever(listOf(it.id)) }
             }
             val projectIds = HashMap<String, Long>()
-            projectDao.observeAllOnce().forEach { projectIds[project.name.lowercase()] = it.id }
+            projectDao.observeAllOnce().forEach { existing ->
+                projectIds[existing.name.lowercase()] = existing.id
+            }
             val inbox = projectDao.getSystemProject() ?: ProjectEntity(
                 id = VaultBoxDatabase.INBOX_ID, name = "Входящие", isSystem = true, isPinned = true
             ).also { projectDao.insert(it) }
