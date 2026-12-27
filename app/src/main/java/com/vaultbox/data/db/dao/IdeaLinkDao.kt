@@ -13,6 +13,9 @@ interface IdeaLinkDao {
     @Query("SELECT * FROM idea_links WHERE ideaId = :ideaId ORDER BY createdAt ASC")
     fun observeForIdea(ideaId: Long): Flow<List<IdeaLinkEntity>>
 
+    @Query("SELECT * FROM idea_links WHERE ideaId = :ideaId ORDER BY createdAt ASC")
+    suspend fun listForIdea(ideaId: Long): List<IdeaLinkEntity>
+
     @Query("SELECT * FROM idea_links WHERE id = :id")
     suspend fun getById(id: Long): IdeaLinkEntity?
 

@@ -142,6 +142,8 @@ class IdeaRepository @Inject constructor(
         ideaLinkDao.idsWithoutThumbnail().forEach { previewScheduler.schedule(it) }
     }
 
+    suspend fun linksFor(ideaId: Long): List<IdeaLinkEntity> = ideaLinkDao.listForIdea(ideaId)
+
     suspend fun delete(id: Long) {
         database.withTransaction {
             ideaDao.softDelete(listOf(id), System.currentTimeMillis())

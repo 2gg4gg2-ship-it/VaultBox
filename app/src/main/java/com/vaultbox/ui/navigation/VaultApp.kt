@@ -28,6 +28,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.vaultbox.R
 import com.vaultbox.data.repository.IdeaRepository
 import com.vaultbox.data.repository.ProjectRepository
+import com.vaultbox.ui.buildtz.BuildTzScreen
 import com.vaultbox.ui.components.EmptyState
 import com.vaultbox.ui.feed.FeedScreen
 import com.vaultbox.ui.idea.IdeaEditScreen
@@ -113,7 +114,11 @@ fun VaultApp(
                                 screen = Screen.ProjectDetail(project.id)
                             },
                         )
-                        MainTab.BUILD, MainTab.SETTINGS -> EmptyState(
+                        MainTab.BUILD -> BuildTzScreen(
+                            projects = projects,
+                            ideaRepository = ideaRepository,
+                        )
+                        MainTab.SETTINGS -> EmptyState(
                             title = stringResource(R.string.soon_title),
                             subtitle = stringResource(R.string.soon_subtitle),
                         )
