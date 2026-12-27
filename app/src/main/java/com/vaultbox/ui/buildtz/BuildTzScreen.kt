@@ -95,6 +95,7 @@ fun BuildTzScreen(
                     statusLabel = statusLabels[idea.status].orEmpty(),
                     note = idea.note,
                     links = ideaRepository.linksFor(idea.id).map { it.url },
+                    tags = ideaRepository.tagsFor(idea.id).map { it.name },
                 )
             }
             prompt = PromptBuilder.build(projectName, items)

@@ -26,6 +26,12 @@ interface TagDao {
     )
     fun observeTagsForIdea(ideaId: Long): Flow<List<TagEntity>>
 
+    @Query(
+        "SELECT t.* FROM tags t INNER JOIN idea_tags it ON it.tagId = t.id " +
+            "WHERE it.ideaId = :ideaId ORDER BY t.name COLLATE NOCASE ASC"
+    )
+    suspend fun tagsForIdea(ideaId: Long): List<TagEntity>
+
     @Insert(onConflict = OnConflictStrategy.IGNORE)
     suspend fun linkIdeaTags(refs: List<IdeaTagCrossRef>)
 

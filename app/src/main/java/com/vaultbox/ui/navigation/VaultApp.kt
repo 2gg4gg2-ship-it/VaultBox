@@ -34,6 +34,8 @@ import com.vaultbox.ui.feed.FeedScreen
 import com.vaultbox.ui.idea.IdeaEditScreen
 import com.vaultbox.ui.projects.ProjectDetailScreen
 import com.vaultbox.ui.projects.ProjectsScreen
+import com.vaultbox.ui.settings.SettingsScreen
+import com.vaultbox.ui.settings.TrashScreen
 import com.vaultbox.ui.theme.VaultColors
 
 enum class MainTab(@StringRes val labelRes: Int, val icon: ImageVector) {
@@ -47,6 +49,7 @@ sealed interface Screen {
     data object Tabs : Screen
     data class ProjectDetail(val projectId: Long) : Screen
     data class IdeaEdit(val ideaId: Long?, val projectId: Long, val fromProjectId: Long?) : Screen
+    data object Trash : Screen
 }
 
 private const val RECENT_LIMIT = 200
@@ -118,9 +121,8 @@ fun VaultApp(
                             projects = projects,
                             ideaRepository = ideaRepository,
                         )
-                        MainTab.SETTINGS -> EmptyState(
-                            title = stringResource(R.string.soon_title),
-                            subtitle = stringResource(R.string.soon_subtitle),
+                        MainTab.SETTINGS -> SettingsScreen(
+                            onOpenTrash = { screen = Screen.Trash },
                         )
                     }
                 }
@@ -151,6 +153,11 @@ fun VaultApp(
                 },
             )
         }
+
+        Screen.Trash -> TrashScreen(
+            ideaRepository = ideaRepository,
+            onBack = { screen = Screen.Tabs },
+        )
 
         is Screen.IdeaEdit -> IdeaEditScreen(
             ideaId = current.ideaId,

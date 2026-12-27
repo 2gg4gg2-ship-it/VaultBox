@@ -4,8 +4,11 @@ import androidx.room.withTransaction
 import com.vaultbox.data.db.VaultDatabase
 import com.vaultbox.data.db.dao.IdeaDao
 import com.vaultbox.data.db.dao.IdeaLinkDao
+import com.vaultbox.data.db.dao.TagDao
 import com.vaultbox.data.db.entity.IdeaEntity
 import com.vaultbox.data.db.entity.IdeaLinkEntity
+import com.vaultbox.data.db.entity.IdeaTagCrossRef
+import com.vaultbox.data.db.entity.TagEntity
 import com.vaultbox.data.preview.PreviewScheduler
 import com.vaultbox.domain.model.IdeaStatus
 import com.vaultbox.domain.model.PreviewStatus
@@ -30,6 +33,7 @@ class IdeaRepository @Inject constructor(
     private val database: VaultDatabase,
     private val ideaDao: IdeaDao,
     private val ideaLinkDao: IdeaLinkDao,
+    private val tagDao: TagDao,
     private val previewScheduler: PreviewScheduler,
 ) {
 
@@ -37,9 +41,17 @@ class IdeaRepository @Inject constructor(
 
     fun observeByProject(projectId: Long): Flow<List<IdeaEntity>> = ideaDao.observeByProject(projectId)
 
+    fun observeDeleted(): Flow<List<IdeaEntity>> = ideaDao.observeDeleted()
+
     fun observeLinks(ideaId: Long): Flow<List<IdeaLinkEntity>> = ideaLinkDao.observeForIdea(ideaId)
 
+    fun observeTags(ideaId: Long): Flow<List<TagEntity>> = tagDao.observeTagsForIdea(ideaId)
+
     suspend fun getById(id: Long): IdeaEntity? = ideaDao.getById(id)
+
+    suspend fun linksFor(ideaId: Long): List<IdeaLinkEntity> = ideaLinkDao.listForIdea(ideaId)
+
+    suspend fun tagsFor(ideaId: Long): List<TagEntity> = tagDao.tagsForIdea(ideaId)
 
     suspend fun findDuplicates(normalizedUrl: String): List<IdeaEntity> =
         ideaDao.findActiveByNormalizedUrl(normalizedUrl)
@@ -120,6 +132,21 @@ class IdeaRepository @Inject constructor(
         }
     }
 
+    /** Полностью заменяет теги идеи. Пустые и повторяющиеся имена игнорируются. */
+    suspend fun setTags(ideaId: Long, names: List<String>) {
+        database.withTransaction {
+            tagDao.clearIdeaTags(ideaId)
+            val refs = names.mapNotNull { name ->
+                val clean = name.trim()
+                if (clean.isEmpty()) return@mapNotNull null
+                tagDao.insertIgnore(TagEntity(name = clean, colorArgb = null))
+                val tag = tagDao.findByName(clean) ?: return@mapNotNull null
+                IdeaTagCrossRef(ideaId = ideaId, tagId = tag.id)
+            }.distinctBy { it.tagId }
+            tagDao.linkIdeaTags(refs)
+        }
+    }
+
     suspend fun addLink(ideaId: Long, link: ParsedLink) {
         val linkId = ideaLinkDao.insert(
             IdeaLinkEntity(
@@ -142,11 +169,18 @@ class IdeaRepository @Inject constructor(
         ideaLinkDao.idsWithoutThumbnail().forEach { previewScheduler.schedule(it) }
     }
 
-    suspend fun linksFor(ideaId: Long): List<IdeaLinkEntity> = ideaLinkDao.listForIdea(ideaId)
-
+    /** Мягкое удаление: идея уходит в корзину и хранится там до очистки. */
     suspend fun delete(id: Long) {
         database.withTransaction {
             ideaDao.softDelete(listOf(id), System.currentTimeMillis())
         }
+    }
+
+    suspend fun restore(id: Long) {
+        ideaDao.restore(id, System.currentTimeMillis())
+    }
+
+    suspend fun deleteForever(id: Long) {
+        ideaDao.deleteForever(id)
     }
 }

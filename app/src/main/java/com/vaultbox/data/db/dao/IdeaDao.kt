@@ -23,6 +23,9 @@ interface IdeaDao {
     )
     fun observeRecent(limit: Int): Flow<List<IdeaEntity>>
 
+    @Query("SELECT * FROM ideas WHERE deletedAt IS NOT NULL ORDER BY deletedAt DESC")
+    fun observeDeleted(): Flow<List<IdeaEntity>>
+
     @Query(
         "SELECT COUNT(*) FROM ideas WHERE projectId = :projectId AND deletedAt IS NULL AND isArchived = 0"
     )
@@ -42,6 +45,12 @@ interface IdeaDao {
 
     @Query("UPDATE ideas SET thumbnailPath = :path WHERE id = :id AND thumbnailPath IS NULL")
     suspend fun setThumbnailIfMissing(id: Long, path: String): Int
+
+    @Query("UPDATE ideas SET deletedAt = NULL, updatedAt = :now WHERE id = :id")
+    suspend fun restore(id: Long, now: Long): Int
+
+    @Query("DELETE FROM ideas WHERE id = :id")
+    suspend fun deleteForever(id: Long): Int
 
     @Query("UPDATE ideas SET deletedAt = :now, updatedAt = :now WHERE id IN (:ids)")
     suspend fun softDelete(ids: List<Long>, now: Long): Int

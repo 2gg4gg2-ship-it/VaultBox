@@ -5,6 +5,7 @@ data class PromptItem(
     val statusLabel: String,
     val note: String,
     val links: List<String>,
+    val tags: List<String>,
 )
 
 /** Собирает Markdown-ТЗ из выбранных идей для вставки в нейросеть. */
@@ -21,6 +22,9 @@ object PromptBuilder {
                 appendLine("   • Источник: не указан")
             } else {
                 item.links.forEach { link -> appendLine("   • Источник: $link") }
+            }
+            if (item.tags.isNotEmpty()) {
+                appendLine("   • Теги: ${item.tags.joinToString(" ") { "#$it" }}")
             }
             appendLine("   • Суть и реализация: ${item.note.ifBlank { "не заполнено" }}")
         }

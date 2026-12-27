@@ -42,6 +42,9 @@
     <string name="field_note">Заметка</string>
     <string name="field_status">Статус</string>
     <string name="field_project">Проект</string>
+    <string name="field_tags">Теги</string>
+    <string name="field_tag">Новый тег</string>
+    <string name="add_tag">Добавить тег</string>
     <string name="links_title">Ссылки и референсы (%1$d)</string>
     <string name="add_link">Добавить ссылку</string>
     <string name="link_invalid">Это не похоже на ссылку</string>
@@ -50,10 +53,13 @@
     <string name="save">Сохранить</string>
     <string name="delete">Удалить</string>
     <string name="delete_idea">Удалить идею</string>
+    <string name="delete_forever">Удалить навсегда</string>
+    <string name="restore">Восстановить</string>
     <string name="status_new">Новая</string>
     <string name="status_in_progress">В работе</string>
     <string name="status_done">Готово</string>
     <string name="status_rejected">Отклонено</string>
+    <string name="filter_all">Все</string>
 
     <string name="search_hint">Поиск по названию, заметке, ссылке</string>
     <string name="search_empty">Ничего не найдено</string>
@@ -63,4 +69,9 @@
     <string name="build_copy">Копировать</string>
     <string name="build_share">Отправить</string>
     <string name="build_copied">Скопировано в буфер</string>
+
+    <string name="settings_trash">Корзина</string>
+    <string name="settings_version">VaultBox %1$s</string>
+    <string name="trash_title">Корзина</string>
+    <string name="trash_empty">В корзине пусто</string>
 </resources>

@@ -101,6 +101,8 @@ fun IdeaEditScreen(
     var linkInput by rememberSaveable { mutableStateOf("") }
     var linkError by rememberSaveable { mutableStateOf(false) }
     var pending by remember { mutableStateOf(listOf<ParsedLink>()) }
+    var tags by remember { mutableStateOf(listOf<String>()) }
+    var tagInput by rememberSaveable { mutableStateOf("") }
     val status = IdeaStatus.valueOf(statusName)
 
     LaunchedEffect(ideaId) {
@@ -112,6 +114,7 @@ fun IdeaEditScreen(
             note = existing.note
             projectId = existing.projectId
             statusName = existing.status.name
+            tags = ideaRepository.tagsFor(ideaId).map { it.name }
         }
         loaded = true
     }
@@ -156,6 +159,15 @@ fun IdeaEditScreen(
         }
     }
 
+    fun addTag() {
+        val name = tagInput.trim().removePrefix("#").trim()
+        if (name.isEmpty()) return
+        if (tags.none { it.equals(name, ignoreCase = true) }) {
+            tags = tags + name
+        }
+        tagInput = ""
+    }
+
     fun save() {
         val now = System.currentTimeMillis()
         val finalTitle = title.trim().ifEmpty { untitled }
@@ -163,11 +175,12 @@ fun IdeaEditScreen(
         val chosenStatus = status
         val chosenProject = projectId
         val links = pending
+        val tagsSnapshot = tags
         val id = ideaId
         scope.launch {
             if (id == null) {
                 val first = links.firstOrNull()
-                ideaRepository.create(
+                val newId = ideaRepository.create(
                     IdeaEntity(
                         uid = UUID.randomUUID().toString(),
                         title = finalTitle,
@@ -192,6 +205,7 @@ fun IdeaEditScreen(
                     ),
                     links,
                 )
+                ideaRepository.setTags(newId, tagsSnapshot)
             } else {
                 val base = original ?: return@launch
                 ideaRepository.update(
@@ -202,6 +216,7 @@ fun IdeaEditScreen(
                         status = chosenStatus,
                     ),
                 )
+                ideaRepository.setTags(base.id, tagsSnapshot)
             }
             onDone()
         }
@@ -259,6 +274,39 @@ fun IdeaEditScreen(
                     onClick = { projectId = project.id },
                     label = { Text(projectLabel(project, inboxName)) },
                 )
+            }
+        }
+
+        Text(
+            text = stringResource(R.string.field_tags),
+            style = MaterialTheme.typography.labelLarge,
+            color = VaultColors.TextSecondary,
+        )
+        Row(
+            modifier = Modifier.horizontalScroll(rememberScrollState()),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            tags.forEach { tag ->
+                FilterChip(
+                    selected = true,
+                    onClick = { tags = tags - tag },
+                    label = { Text("#$tag") },
+                )
+            }
+        }
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            OutlinedTextField(
+                value = tagInput,
+                onValueChange = { tagInput = it },
+                modifier = Modifier.weight(1f),
+                label = { Text(stringResource(R.string.field_tag)) },
+                singleLine = true,
+            )
+            OutlinedButton(onClick = { addTag() }) {
+                Text(stringResource(R.string.add_tag))
             }
         }
 
