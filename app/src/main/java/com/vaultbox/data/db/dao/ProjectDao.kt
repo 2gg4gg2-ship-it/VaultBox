@@ -1,0 +1,32 @@
+package com.vaultbox.data.db.dao
+
+import androidx.room.Dao
+import androidx.room.Insert
+import androidx.room.OnConflictStrategy
+import androidx.room.Query
+import androidx.room.Update
+import com.vaultbox.data.db.entity.ProjectEntity
+import kotlinx.coroutines.flow.Flow
+
+@Dao
+interface ProjectDao {
+
+    @Query(
+        "SELECT * FROM projects WHERE isArchived = 0 " +
+            "ORDER BY isPinned DESC, sortOrder ASC, name COLLATE NOCASE ASC"
+    )
+    fun observeActive(): Flow<List<ProjectEntity>>
+
+    @Query("SELECT * FROM projects WHERE id = :id")
+    suspend fun getById(id: Long): ProjectEntity?
+
+    @Insert(onConflict = OnConflictStrategy.ABORT)
+    suspend fun insert(project: ProjectEntity): Long
+
+    @Update
+    suspend fun update(project: ProjectEntity)
+
+    /** Системный проект «Входящие» удалить нельзя. */
+    @Query("DELETE FROM projects WHERE id = :id AND isSystem = 0")
+    suspend fun deleteUserProject(id: Long): Int
+}

@@ -1,0 +1,15 @@
+<resources>
+    <style name="Theme.VaultBox" parent="android:Theme.Material.Light.NoActionBar">
+        <item name="android:windowBackground">@color/vb_bg_root</item>
+        <item name="android:statusBarColor">@color/vb_bg_root</item>
+        <item name="android:navigationBarColor">@color/vb_bg_root</item>
+        <item name="android:windowLightStatusBar">false</item>
+    </style>
+
+    <style name="Theme.VaultBox.Share" parent="android:Theme.Material.Light.NoActionBar">
+        <item name="android:windowIsTranslucent">true</item>
+        <item name="android:windowBackground">@android:color/transparent</item>
+        <item name="android:backgroundDimEnabled">true</item>
+        <item name="android:windowNoTitle">true</item>
+    </style>
+</resources>

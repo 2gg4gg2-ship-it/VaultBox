@@ -1,0 +1,48 @@
+package com.vaultbox.data.db.dao
+
+import androidx.room.Dao
+import androidx.room.Insert
+import androidx.room.OnConflictStrategy
+import androidx.room.Query
+import androidx.room.Update
+import com.vaultbox.data.db.entity.IdeaEntity
+import kotlinx.coroutines.flow.Flow
+
+@Dao
+interface IdeaDao {
+
+    @Query(
+        "SELECT * FROM ideas WHERE projectId = :projectId AND deletedAt IS NULL AND isArchived = 0 " +
+            "ORDER BY isPinned DESC, updatedAt DESC"
+    )
+    fun observeByProject(projectId: Long): Flow<List<IdeaEntity>>
+
+    @Query(
+        "SELECT * FROM ideas WHERE deletedAt IS NULL AND isArchived = 0 " +
+            "ORDER BY createdAt DESC LIMIT :limit"
+    )
+    fun observeRecent(limit: Int): Flow<List<IdeaEntity>>
+
+    @Query(
+        "SELECT COUNT(*) FROM ideas WHERE projectId = :projectId AND deletedAt IS NULL AND isArchived = 0"
+    )
+    fun observeActiveCount(projectId: Long): Flow<Int>
+
+    @Query("SELECT * FROM ideas WHERE id = :id")
+    suspend fun getById(id: Long): IdeaEntity?
+
+    @Query("SELECT * FROM ideas WHERE normalizedUrl = :normalizedUrl AND deletedAt IS NULL")
+    suspend fun findActiveByNormalizedUrl(normalizedUrl: String): List<IdeaEntity>
+
+    @Insert(onConflict = OnConflictStrategy.ABORT)
+    suspend fun insert(idea: IdeaEntity): Long
+
+    @Update
+    suspend fun update(idea: IdeaEntity)
+
+    @Query("UPDATE ideas SET deletedAt = :now, updatedAt = :now WHERE id IN (:ids)")
+    suspend fun softDelete(ids: List<Long>, now: Long): Int
+
+    @Query("DELETE FROM ideas WHERE deletedAt IS NOT NULL AND deletedAt < :threshold")
+    suspend fun purgeDeletedBefore(threshold: Long): Int
+}

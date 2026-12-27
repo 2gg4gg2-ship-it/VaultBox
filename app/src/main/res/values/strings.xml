@@ -1,0 +1,34 @@
+<resources>
+    <string name="app_name">VaultBox</string>
+    <string name="inbox_title">Входящие</string>
+    <string name="empty_title">Пока пусто</string>
+    <string name="empty_subtitle">Поделитесь ссылкой из TikTok, YouTube или браузера, и идея появится здесь</string>
+
+    <string name="tab_feed">Лента</string>
+    <string name="tab_projects">Проекты</string>
+    <string name="tab_build">Сборка ТЗ</string>
+    <string name="tab_settings">Настройки</string>
+
+    <string name="soon_title">Раздел в разработке</string>
+    <string name="soon_subtitle">Появится в следующих обновлениях</string>
+
+    <string name="idea_untitled">Без названия</string>
+    <string name="source_web">Сайт</string>
+    <string name="source_text">Текст</string>
+    <string name="source_other">Другое</string>
+    <string name="share_found_from">Находка из %1$s</string>
+    <string name="share_note_default">Заметка</string>
+
+    <string name="share_title">Сохранить идею</string>
+    <string name="share_no_link">Без ссылки</string>
+    <string name="share_title_hint">Название</string>
+    <string name="share_note_hint">Что зацепило и как применить</string>
+    <string name="share_project_label">Проект</string>
+    <string name="share_duplicate">Эта ссылка уже сохранена в «%1$s»</string>
+    <string name="share_duplicate_unknown">Эта ссылка уже сохранена</string>
+    <string name="share_save_anyway">Всё равно сохранить</string>
+    <string name="share_cancel">Отмена</string>
+    <string name="share_save">Сохранить</string>
+    <string name="share_saved">Сохранено</string>
+    <string name="share_save_failed">Не удалось сохранить, попробуйте ещё раз</string>
+</resources>
