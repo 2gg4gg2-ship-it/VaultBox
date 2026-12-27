@@ -14,6 +14,12 @@ interface TagDao {
     @Query("SELECT * FROM tags ORDER BY name COLLATE NOCASE ASC")
     fun observeAll(): Flow<List<TagEntity>>
 
+    @Query("SELECT * FROM tags")
+    suspend fun listAllTags(): List<TagEntity>
+
+    @Query("SELECT * FROM idea_tags")
+    suspend fun listAllRefs(): List<IdeaTagCrossRef>
+
     @Query("SELECT * FROM tags WHERE name = :name COLLATE NOCASE LIMIT 1")
     suspend fun findByName(name: String): TagEntity?
 
@@ -37,4 +43,7 @@ interface TagDao {
 
     @Query("DELETE FROM idea_tags WHERE ideaId = :ideaId")
     suspend fun clearIdeaTags(ideaId: Long)
+
+    @Query("DELETE FROM tags")
+    suspend fun deleteAllTags(): Int
 }

@@ -74,4 +74,15 @@
     <string name="settings_version">VaultBox %1$s</string>
     <string name="trash_title">Корзина</string>
     <string name="trash_empty">В корзине пусто</string>
+
+    <string name="backup_title">Резервная копия</string>
+    <string name="backup_export">Сохранить копию в ZIP</string>
+    <string name="backup_import_merge">Загрузить копию: добавить новые идеи</string>
+    <string name="backup_import_replace">Загрузить копию: заменить всё</string>
+    <string name="backup_replace_title">Заменить все данные?</string>
+    <string name="backup_replace_text">Текущие идеи, проекты и теги будут удалены и заменены данными из копии. Это нельзя отменить.</string>
+    <string name="backup_replace_confirm">Заменить</string>
+    <string name="backup_exported">Копия сохранена: идей %1$d, обложек %2$d</string>
+    <string name="backup_imported">Загрузка готова: добавлено %1$d, уже были %2$d</string>
+    <string name="backup_failed">Не удалось выполнить. Проверьте файл и попробуйте ещё раз</string>
 </resources>

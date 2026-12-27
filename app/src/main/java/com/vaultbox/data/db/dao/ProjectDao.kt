@@ -17,8 +17,17 @@ interface ProjectDao {
     )
     fun observeActive(): Flow<List<ProjectEntity>>
 
+    @Query("SELECT * FROM projects")
+    suspend fun listAll(): List<ProjectEntity>
+
     @Query("SELECT * FROM projects WHERE id = :id")
     suspend fun getById(id: Long): ProjectEntity?
+
+    @Query("SELECT * FROM projects WHERE uid = :uid LIMIT 1")
+    suspend fun findByUid(uid: String): ProjectEntity?
+
+    @Query("SELECT * FROM projects WHERE name = :name COLLATE NOCASE LIMIT 1")
+    suspend fun findByName(name: String): ProjectEntity?
 
     @Insert(onConflict = OnConflictStrategy.ABORT)
     suspend fun insert(project: ProjectEntity): Long
@@ -29,4 +38,7 @@ interface ProjectDao {
     /** Системный проект «Входящие» удалить нельзя. */
     @Query("DELETE FROM projects WHERE id = :id AND isSystem = 0")
     suspend fun deleteUserProject(id: Long): Int
+
+    @Query("DELETE FROM projects WHERE isSystem = 0")
+    suspend fun deleteUserProjects(): Int
 }

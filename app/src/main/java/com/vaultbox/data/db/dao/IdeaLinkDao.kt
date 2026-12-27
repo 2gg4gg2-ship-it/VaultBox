@@ -16,6 +16,9 @@ interface IdeaLinkDao {
     @Query("SELECT * FROM idea_links WHERE ideaId = :ideaId ORDER BY createdAt ASC")
     suspend fun listForIdea(ideaId: Long): List<IdeaLinkEntity>
 
+    @Query("SELECT * FROM idea_links")
+    suspend fun listAll(): List<IdeaLinkEntity>
+
     @Query("SELECT * FROM idea_links WHERE id = :id")
     suspend fun getById(id: Long): IdeaLinkEntity?
 

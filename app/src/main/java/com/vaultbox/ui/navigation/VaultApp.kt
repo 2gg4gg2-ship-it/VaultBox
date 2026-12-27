@@ -26,6 +26,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.vaultbox.R
+import com.vaultbox.data.backup.BackupService
 import com.vaultbox.data.repository.IdeaRepository
 import com.vaultbox.data.repository.ProjectRepository
 import com.vaultbox.ui.buildtz.BuildTzScreen
@@ -58,6 +59,7 @@ private const val RECENT_LIMIT = 200
 fun VaultApp(
     ideaRepository: IdeaRepository,
     projectRepository: ProjectRepository,
+    backupService: BackupService,
 ) {
     var tabIndex by rememberSaveable { mutableStateOf(0) }
     var screen by remember { mutableStateOf<Screen>(Screen.Tabs) }
@@ -123,6 +125,7 @@ fun VaultApp(
                         )
                         MainTab.SETTINGS -> SettingsScreen(
                             onOpenTrash = { screen = Screen.Trash },
+                            backupService = backupService,
                         )
                     }
                 }

@@ -31,6 +31,12 @@ interface IdeaDao {
     )
     fun observeActiveCount(projectId: Long): Flow<Int>
 
+    @Query("SELECT * FROM ideas")
+    suspend fun listAll(): List<IdeaEntity>
+
+    @Query("SELECT id FROM ideas WHERE uid = :uid LIMIT 1")
+    suspend fun idByUid(uid: String): Long?
+
     @Query("SELECT * FROM ideas WHERE id = :id")
     suspend fun getById(id: Long): IdeaEntity?
 
@@ -51,6 +57,9 @@ interface IdeaDao {
 
     @Query("DELETE FROM ideas WHERE id = :id")
     suspend fun deleteForever(id: Long): Int
+
+    @Query("DELETE FROM ideas")
+    suspend fun deleteAll(): Int
 
     @Query("UPDATE ideas SET deletedAt = :now, updatedAt = :now WHERE id IN (:ids)")
     suspend fun softDelete(ids: List<Long>, now: Long): Int
