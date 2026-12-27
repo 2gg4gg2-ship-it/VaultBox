@@ -48,7 +48,7 @@ class ProjectRepository @Inject constructor(
 
     private companion object {
         const val PREFS_NAME = "vaultbox_prefs"
-        const val KEY_SEEDED = "default_projects_seeded"
+        const val KEY_SEEDED = "default_projects_seeded_v2"
 
         val DEFAULT_PROJECTS = listOf(
             Template("Kairema AI", 0xFF3B82F6.toInt(), "smartphone"),
