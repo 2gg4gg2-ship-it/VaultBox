@@ -6,6 +6,7 @@ import com.vaultbox.data.db.dao.IdeaDao
 import com.vaultbox.data.db.dao.IdeaLinkDao
 import com.vaultbox.data.db.entity.IdeaEntity
 import com.vaultbox.data.db.entity.IdeaLinkEntity
+import com.vaultbox.data.preview.PreviewScheduler
 import com.vaultbox.domain.model.IdeaStatus
 import com.vaultbox.domain.model.PreviewStatus
 import com.vaultbox.domain.model.SourceType
@@ -29,6 +30,7 @@ class IdeaRepository @Inject constructor(
     private val database: VaultDatabase,
     private val ideaDao: IdeaDao,
     private val ideaLinkDao: IdeaLinkDao,
+    private val previewScheduler: PreviewScheduler,
 ) {
 
     fun observeRecent(limit: Int): Flow<List<IdeaEntity>> = ideaDao.observeRecent(limit)
@@ -43,64 +45,73 @@ class IdeaRepository @Inject constructor(
         ideaDao.findActiveByNormalizedUrl(normalizedUrl)
 
     /** Сохранение из «Поделиться»: идея и её первая ссылка в одной транзакции. */
-    suspend fun save(newIdea: NewIdea): Long = database.withTransaction {
-        val now = System.currentTimeMillis()
-        val id = ideaDao.insert(
-            IdeaEntity(
-                uid = UUID.randomUUID().toString(),
-                title = newIdea.title,
-                url = newIdea.url,
-                normalizedUrl = newIdea.normalizedUrl,
-                sourceType = newIdea.sourceType,
-                sourceTitle = null,
-                sourceAuthor = null,
-                note = newIdea.note,
-                projectId = newIdea.projectId,
-                folderId = null,
-                status = IdeaStatus.NEW,
-                priority = 0,
-                isPinned = false,
-                isArchived = false,
-                thumbnailPath = null,
-                previewStatus = PreviewStatus.PENDING,
-                createdAt = now,
-                updatedAt = now,
-                remindAt = null,
-                deletedAt = null,
-            ),
-        )
+    suspend fun save(newIdea: NewIdea): Long {
         val url = newIdea.url
         val normalized = newIdea.normalizedUrl
-        if (url != null && normalized != null) {
-            ideaLinkDao.insert(
-                IdeaLinkEntity(
-                    ideaId = id,
+        val (ideaId, linkIds) = database.withTransaction {
+            val now = System.currentTimeMillis()
+            val id = ideaDao.insert(
+                IdeaEntity(
+                    uid = UUID.randomUUID().toString(),
+                    title = newIdea.title,
                     url = url,
                     normalizedUrl = normalized,
                     sourceType = newIdea.sourceType,
+                    sourceTitle = null,
+                    sourceAuthor = null,
+                    note = newIdea.note,
+                    projectId = newIdea.projectId,
+                    folderId = null,
+                    status = IdeaStatus.NEW,
+                    priority = 0,
+                    isPinned = false,
+                    isArchived = false,
+                    thumbnailPath = null,
+                    previewStatus = PreviewStatus.PENDING,
                     createdAt = now,
+                    updatedAt = now,
+                    remindAt = null,
+                    deletedAt = null,
                 ),
             )
+            val ids = mutableListOf<Long>()
+            if (url != null && normalized != null) {
+                ids += ideaLinkDao.insert(
+                    IdeaLinkEntity(
+                        ideaId = id,
+                        url = url,
+                        normalizedUrl = normalized,
+                        sourceType = newIdea.sourceType,
+                        createdAt = now,
+                    ),
+                )
+            }
+            Pair(id, ids.toList())
         }
-        id
+        linkIds.forEach { previewScheduler.schedule(it) }
+        return ideaId
     }
 
     /** Создание идеи вместе со всеми ссылками из формы. */
-    suspend fun create(entity: IdeaEntity, links: List<ParsedLink>): Long = database.withTransaction {
-        val id = ideaDao.insert(entity)
-        val now = System.currentTimeMillis()
-        links.forEach { link ->
-            ideaLinkDao.insert(
-                IdeaLinkEntity(
-                    ideaId = id,
-                    url = link.originalUrl,
-                    normalizedUrl = link.normalizedUrl,
-                    sourceType = link.sourceType,
-                    createdAt = now,
-                ),
-            )
+    suspend fun create(entity: IdeaEntity, links: List<ParsedLink>): Long {
+        val (ideaId, linkIds) = database.withTransaction {
+            val id = ideaDao.insert(entity)
+            val now = System.currentTimeMillis()
+            val ids = links.map { link ->
+                ideaLinkDao.insert(
+                    IdeaLinkEntity(
+                        ideaId = id,
+                        url = link.originalUrl,
+                        normalizedUrl = link.normalizedUrl,
+                        sourceType = link.sourceType,
+                        createdAt = now,
+                    ),
+                )
+            }
+            Pair(id, ids)
         }
-        id
+        linkIds.forEach { previewScheduler.schedule(it) }
+        return ideaId
     }
 
     suspend fun update(entity: IdeaEntity) {
@@ -110,7 +121,7 @@ class IdeaRepository @Inject constructor(
     }
 
     suspend fun addLink(ideaId: Long, link: ParsedLink) {
-        ideaLinkDao.insert(
+        val linkId = ideaLinkDao.insert(
             IdeaLinkEntity(
                 ideaId = ideaId,
                 url = link.originalUrl,
@@ -119,10 +130,16 @@ class IdeaRepository @Inject constructor(
                 createdAt = System.currentTimeMillis(),
             ),
         )
+        previewScheduler.schedule(linkId)
     }
 
     suspend fun deleteLink(linkId: Long) {
         ideaLinkDao.delete(linkId)
+    }
+
+    /** Догружает обложки для ссылок, которые были сохранены до появления превью. */
+    suspend fun schedulePendingPreviews() {
+        ideaLinkDao.idsWithoutThumbnail().forEach { previewScheduler.schedule(it) }
     }
 
     suspend fun delete(id: Long) {

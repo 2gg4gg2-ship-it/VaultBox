@@ -13,6 +13,9 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -53,13 +56,19 @@ import com.vaultbox.domain.model.PreviewStatus
 import com.vaultbox.domain.model.SourceType
 import com.vaultbox.domain.url.ParsedLink
 import com.vaultbox.domain.url.UrlNormalizer
+import com.vaultbox.ui.components.CoverImage
 import com.vaultbox.ui.components.PlatformBadge
 import com.vaultbox.ui.theme.VaultColors
 import java.util.UUID
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.launch
 
-private data class ShownLink(val url: String, val sourceType: SourceType, val dbId: Long?)
+private data class ShownLink(
+    val url: String,
+    val sourceType: SourceType,
+    val dbId: Long?,
+    val thumbnailPath: String?,
+)
 
 @Composable
 fun IdeaEditScreen(
@@ -108,9 +117,9 @@ fun IdeaEditScreen(
     }
 
     val shown: List<ShownLink> = if (ideaId == null) {
-        pending.map { ShownLink(it.originalUrl, it.sourceType, null) }
+        pending.map { ShownLink(it.originalUrl, it.sourceType, null, null) }
     } else {
-        dbLinks.map { ShownLink(it.url, it.sourceType, it.id) }
+        dbLinks.map { ShownLink(it.url, it.sourceType, it.id, it.thumbnailPath) }
     }
 
     fun openLink(url: String) {
@@ -343,6 +352,12 @@ private fun LinkRow(link: ShownLink, onOpen: () -> Unit, onDelete: () -> Unit) {
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
+            CoverImage(
+                path = link.thumbnailPath,
+                modifier = Modifier
+                    .size(56.dp)
+                    .clip(RoundedCornerShape(10.dp)),
+            )
             Column(
                 modifier = Modifier.weight(1f),
                 verticalArrangement = Arrangement.spacedBy(4.dp),

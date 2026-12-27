@@ -25,4 +25,5 @@ data class IdeaLinkEntity(
     val normalizedUrl: String,
     val sourceType: SourceType,
     val createdAt: Long,
+    val thumbnailPath: String? = null,
 )

@@ -28,7 +28,7 @@ import com.vaultbox.domain.model.SystemIds
         IdeaTagCrossRef::class,
         AttachmentEntity::class,
     ],
-    version = 2,
+    version = 3,
     exportSchema = true,
 )
 abstract class VaultDatabase : RoomDatabase() {

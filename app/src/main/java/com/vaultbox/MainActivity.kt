@@ -28,6 +28,7 @@ class MainActivity : ComponentActivity() {
             VaultBoxTheme {
                 LaunchedEffect(Unit) {
                     projectRepository.ensureDefaultProjects()
+                    ideaRepository.schedulePendingPreviews()
                 }
                 VaultApp(
                     ideaRepository = ideaRepository,

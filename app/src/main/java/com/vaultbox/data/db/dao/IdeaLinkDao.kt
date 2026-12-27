@@ -13,8 +13,17 @@ interface IdeaLinkDao {
     @Query("SELECT * FROM idea_links WHERE ideaId = :ideaId ORDER BY createdAt ASC")
     fun observeForIdea(ideaId: Long): Flow<List<IdeaLinkEntity>>
 
+    @Query("SELECT * FROM idea_links WHERE id = :id")
+    suspend fun getById(id: Long): IdeaLinkEntity?
+
+    @Query("SELECT id FROM idea_links WHERE thumbnailPath IS NULL")
+    suspend fun idsWithoutThumbnail(): List<Long>
+
     @Insert(onConflict = OnConflictStrategy.ABORT)
     suspend fun insert(link: IdeaLinkEntity): Long
+
+    @Query("UPDATE idea_links SET thumbnailPath = :path WHERE id = :id")
+    suspend fun setThumbnail(id: Long, path: String): Int
 
     @Query("DELETE FROM idea_links WHERE id = :id")
     suspend fun delete(id: Long): Int

@@ -40,6 +40,9 @@ interface IdeaDao {
     @Update
     suspend fun update(idea: IdeaEntity)
 
+    @Query("UPDATE ideas SET thumbnailPath = :path WHERE id = :id AND thumbnailPath IS NULL")
+    suspend fun setThumbnailIfMissing(id: Long, path: String): Int
+
     @Query("UPDATE ideas SET deletedAt = :now, updatedAt = :now WHERE id IN (:ids)")
     suspend fun softDelete(ids: List<Long>, now: Long): Int
 
