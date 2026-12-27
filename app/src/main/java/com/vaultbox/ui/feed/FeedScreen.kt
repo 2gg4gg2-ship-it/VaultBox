@@ -15,7 +15,11 @@ import com.vaultbox.ui.components.EmptyState
 import com.vaultbox.ui.components.IdeaCard
 
 @Composable
-fun FeedScreen(ideas: List<IdeaEntity>, modifier: Modifier = Modifier) {
+fun FeedScreen(
+    ideas: List<IdeaEntity>,
+    onIdeaClick: (IdeaEntity) -> Unit,
+    modifier: Modifier = Modifier,
+) {
     if (ideas.isEmpty()) {
         EmptyState(
             title = stringResource(R.string.empty_title),
@@ -31,7 +35,7 @@ fun FeedScreen(ideas: List<IdeaEntity>, modifier: Modifier = Modifier) {
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         items(ideas, key = { it.id }) { idea ->
-            IdeaCard(idea = idea)
+            IdeaCard(idea = idea, onClick = { onIdeaClick(idea) })
         }
     }
 }

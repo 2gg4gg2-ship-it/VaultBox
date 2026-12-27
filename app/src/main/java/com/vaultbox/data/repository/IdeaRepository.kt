@@ -29,34 +29,51 @@ class IdeaRepository @Inject constructor(
 
     fun observeRecent(limit: Int): Flow<List<IdeaEntity>> = ideaDao.observeRecent(limit)
 
+    fun observeByProject(projectId: Long): Flow<List<IdeaEntity>> = ideaDao.observeByProject(projectId)
+
+    suspend fun getById(id: Long): IdeaEntity? = ideaDao.getById(id)
+
     suspend fun findDuplicates(normalizedUrl: String): List<IdeaEntity> =
         ideaDao.findActiveByNormalizedUrl(normalizedUrl)
 
-    suspend fun save(newIdea: NewIdea): Long = database.withTransaction {
-        val now = System.currentTimeMillis()
-        ideaDao.insert(
-            IdeaEntity(
-                uid = UUID.randomUUID().toString(),
-                title = newIdea.title,
-                url = newIdea.url,
-                normalizedUrl = newIdea.normalizedUrl,
-                sourceType = newIdea.sourceType,
-                sourceTitle = null,
-                sourceAuthor = null,
-                note = newIdea.note,
-                projectId = newIdea.projectId,
-                folderId = null,
-                status = IdeaStatus.NEW,
-                priority = 0,
-                isPinned = false,
-                isArchived = false,
-                thumbnailPath = null,
-                previewStatus = PreviewStatus.PENDING,
-                createdAt = now,
-                updatedAt = now,
-                remindAt = null,
-                deletedAt = null,
-            ),
-        )
+    suspend fun save(newIdea: NewIdea): Long = create(
+        IdeaEntity(
+            uid = UUID.randomUUID().toString(),
+            title = newIdea.title,
+            url = newIdea.url,
+            normalizedUrl = newIdea.normalizedUrl,
+            sourceType = newIdea.sourceType,
+            sourceTitle = null,
+            sourceAuthor = null,
+            note = newIdea.note,
+            projectId = newIdea.projectId,
+            folderId = null,
+            status = IdeaStatus.NEW,
+            priority = 0,
+            isPinned = false,
+            isArchived = false,
+            thumbnailPath = null,
+            previewStatus = PreviewStatus.PENDING,
+            createdAt = System.currentTimeMillis(),
+            updatedAt = System.currentTimeMillis(),
+            remindAt = null,
+            deletedAt = null,
+        ),
+    )
+
+    suspend fun create(entity: IdeaEntity): Long = database.withTransaction {
+        ideaDao.insert(entity)
+    }
+
+    suspend fun update(entity: IdeaEntity) {
+        database.withTransaction {
+            ideaDao.update(entity.copy(updatedAt = System.currentTimeMillis()))
+        }
+    }
+
+    suspend fun delete(id: Long) {
+        database.withTransaction {
+            ideaDao.softDelete(listOf(id), System.currentTimeMillis())
+        }
     }
 }

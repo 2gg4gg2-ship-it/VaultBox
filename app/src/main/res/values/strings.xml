@@ -13,6 +13,8 @@
     <string name="soon_subtitle">Появится в следующих обновлениях</string>
 
     <string name="idea_untitled">Без названия</string>
+    <string name="idea_new">Новая идея</string>
+    <string name="idea_edit">Идея</string>
     <string name="source_web">Сайт</string>
     <string name="source_text">Текст</string>
     <string name="source_other">Другое</string>
@@ -31,4 +33,18 @@
     <string name="share_save">Сохранить</string>
     <string name="share_saved">Сохранено</string>
     <string name="share_save_failed">Не удалось сохранить, попробуйте ещё раз</string>
+
+    <string name="back">Назад</string>
+    <string name="add_idea">Добавить идею</string>
+    <string name="project_empty">В проекте пока нет идей</string>
+    <string name="field_title">Название</string>
+    <string name="field_url">Ссылка</string>
+    <string name="field_note">Заметка</string>
+    <string name="field_status">Статус</string>
+    <string name="save">Сохранить</string>
+    <string name="delete">Удалить</string>
+    <string name="status_new">Новая</string>
+    <string name="status_in_progress">В работе</string>
+    <string name="status_done">Готово</string>
+    <string name="status_rejected">Отклонено</string>
 </resources>

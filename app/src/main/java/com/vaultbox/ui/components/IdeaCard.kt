@@ -18,8 +18,9 @@ import com.vaultbox.data.db.entity.IdeaEntity
 import com.vaultbox.ui.theme.VaultColors
 
 @Composable
-fun IdeaCard(idea: IdeaEntity, modifier: Modifier = Modifier) {
+fun IdeaCard(idea: IdeaEntity, onClick: () -> Unit, modifier: Modifier = Modifier) {
     Surface(
+        onClick = onClick,
         modifier = modifier.fillMaxWidth(),
         shape = MaterialTheme.shapes.medium,
         color = VaultColors.BgCard,

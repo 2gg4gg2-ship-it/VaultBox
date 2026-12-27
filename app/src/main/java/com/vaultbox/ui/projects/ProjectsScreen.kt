@@ -29,21 +29,26 @@ import com.vaultbox.data.db.entity.ProjectEntity
 import com.vaultbox.ui.theme.VaultColors
 
 @Composable
-fun ProjectsScreen(projects: List<ProjectEntity>, modifier: Modifier = Modifier) {
+fun ProjectsScreen(
+    projects: List<ProjectEntity>,
+    onProjectClick: (ProjectEntity) -> Unit,
+    modifier: Modifier = Modifier,
+) {
     LazyColumn(
         modifier = modifier.fillMaxSize(),
         contentPadding = PaddingValues(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         items(projects, key = { it.id }) { project ->
-            ProjectRow(project)
+            ProjectRow(project = project, onClick = { onProjectClick(project) })
         }
     }
 }
 
 @Composable
-private fun ProjectRow(project: ProjectEntity) {
+private fun ProjectRow(project: ProjectEntity, onClick: () -> Unit) {
     Surface(
+        onClick = onClick,
         modifier = Modifier.fillMaxWidth(),
         shape = MaterialTheme.shapes.medium,
         color = VaultColors.BgCard,
