@@ -49,7 +49,7 @@ fun VaultBoxTheme(content: @Composable () -> Unit) {
     }
     VaultColors.apply(palette)
 
-    val isDark = palette.bgRoot.luminance() < 0.5f
+    val isDark = isDarkColor(palette.bgRoot)
     MaterialTheme(
         colorScheme = schemeFor(palette, isDark),
         typography = VaultTypography,
@@ -77,3 +77,7 @@ private fun schemeFor(p: VaultPalette, dark: Boolean): ColorScheme {
         onError = Color.White,
     )
 }
+
+/** Яркость по формуле относительной яркости (ITU-R BT.709). */
+private fun isDarkColor(c: Color): Boolean =
+    0.2126f * c.red + 0.7152f * c.green + 0.0722f * c.blue < 0.5f
