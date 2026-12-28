@@ -85,4 +85,26 @@
     <string name="backup_exported">Копия сохранена: идей %1$d, обложек %2$d</string>
     <string name="backup_imported">Загрузка готова: добавлено %1$d, уже были %2$d</string>
     <string name="backup_failed">Не удалось выполнить. Проверьте файл и попробуйте ещё раз</string>
+    <string name="share_target_label">Куда сохранить</string>
+    <string name="share_target_new">Новая идея</string>
+    <string name="share_save_to_idea">Добавить ссылку</string>
+    <string name="share_link_added">Ссылка добавлена к идее</string>
+    <string name="share_need_link">Для существующей идеи нужна ссылка</string>
+    <string name="tab_video">Видео</string>
+    <string name="video_title">Видео</string>
+    <string name="video_add">Добавить видео</string>
+    <string name="video_link_hint">Вставьте ссылку на видео</string>
+    <string name="video_target">Куда добавить</string>
+    <string name="video_new_idea">Новая идея</string>
+    <string name="video_empty">Видео пока нет. Добавьте ссылку или поделитесь видео из TikTok или YouTube</string>
+    <string name="video_watch">Смотреть</string>
+    <string name="video_remove">Удалить</string>
+    <string name="video_idea_unknown">Идея</string>
+    <string name="video_added">Видео добавлено</string>
+    <string name="watch_open_browser">В браузере</string>
+    <string name="settings_theme">Тема</string>
+    <string name="theme_system">Системная</string>
+    <string name="theme_dark">Тёмная</string>
+    <string name="theme_light">Светлая</string>
+    <string name="theme_amoled">AMOLED</string>
 </resources>

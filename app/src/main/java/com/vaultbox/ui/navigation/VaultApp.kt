@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Build
 import androidx.compose.material.icons.filled.Home
+import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.List
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.Icon
@@ -36,11 +37,14 @@ import com.vaultbox.ui.idea.IdeaEditScreen
 import com.vaultbox.ui.projects.ProjectDetailScreen
 import com.vaultbox.ui.projects.ProjectsScreen
 import com.vaultbox.ui.settings.SettingsScreen
+import com.vaultbox.ui.video.VideoScreen
+import com.vaultbox.ui.video.WatchScreen
 import com.vaultbox.ui.settings.TrashScreen
 import com.vaultbox.ui.theme.VaultColors
 
 enum class MainTab(@StringRes val labelRes: Int, val icon: ImageVector) {
     FEED(R.string.tab_feed, Icons.Default.Home),
+    VIDEO(R.string.tab_video, Icons.Default.PlayArrow),
     PROJECTS(R.string.tab_projects, Icons.Default.List),
     BUILD(R.string.tab_build, Icons.Default.Build),
     SETTINGS(R.string.tab_settings, Icons.Default.Settings),
@@ -51,6 +55,7 @@ sealed interface Screen {
     data class ProjectDetail(val projectId: Long) : Screen
     data class IdeaEdit(val ideaId: Long?, val projectId: Long, val fromProjectId: Long?) : Screen
     data object Trash : Screen
+    data class Watch(val url: String) : Screen
 }
 
 private const val RECENT_LIMIT = 200
@@ -113,6 +118,11 @@ fun VaultApp(
                                 )
                             },
                         )
+                        MainTab.VIDEO -> VideoScreen(
+                            ideaRepository = ideaRepository,
+                            ideas = ideas,
+                            onWatch = { url -> screen = Screen.Watch(url) },
+                        )
                         MainTab.PROJECTS -> ProjectsScreen(
                             projects = projects,
                             onProjectClick = { project ->
@@ -156,6 +166,11 @@ fun VaultApp(
                 },
             )
         }
+
+        is Screen.Watch -> WatchScreen(
+            url = current.url,
+            onBack = { screen = Screen.Tabs },
+        )
 
         Screen.Trash -> TrashScreen(
             ideaRepository = ideaRepository,

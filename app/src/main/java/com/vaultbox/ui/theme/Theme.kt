@@ -1,34 +1,79 @@
 package com.vaultbox.ui.theme
 
+import android.content.Context
+import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.darkColorScheme
+import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.Color
 
-private val VaultDarkScheme = darkColorScheme(
-    primary = Color.White,
-    onPrimary = VaultColors.BgRoot,
-    secondary = VaultColors.TextSecondary,
-    onSecondary = VaultColors.BgRoot,
-    background = VaultColors.BgRoot,
-    onBackground = VaultColors.TextPrimary,
-    surface = VaultColors.BgCard,
-    onSurface = VaultColors.TextPrimary,
-    surfaceVariant = VaultColors.BgElevated,
-    onSurfaceVariant = VaultColors.TextSecondary,
-    outline = VaultColors.BorderHover,
-    outlineVariant = VaultColors.BorderSubtle,
-    error = VaultColors.Danger,
-    onError = Color.White,
-)
+enum class ThemeMode { SYSTEM, DARK, LIGHT, AMOLED }
 
-/** Этап 1: только тёмная OLED-тема. Светлая и системная — в настройках, этап 2. */
+/** Выбранная пользователем тема. Хранится в настройках приложения. */
+object AppTheme {
+    private const val PREFS = "vaultbox_prefs"
+    private const val KEY_THEME = "theme_mode"
+
+    var mode by mutableStateOf(ThemeMode.DARK)
+        private set
+
+    fun load(context: Context) {
+        val saved = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+            .getString(KEY_THEME, ThemeMode.DARK.name)
+        mode = runCatching { ThemeMode.valueOf(saved ?: ThemeMode.DARK.name) }
+            .getOrDefault(ThemeMode.DARK)
+    }
+
+    fun select(context: Context, newMode: ThemeMode) {
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+            .edit()
+            .putString(KEY_THEME, newMode.name)
+            .apply()
+        mode = newMode
+    }
+}
+
 @Composable
 fun VaultBoxTheme(content: @Composable () -> Unit) {
+    val systemDark = isSystemInDarkTheme()
+    val palette = when (AppTheme.mode) {
+        ThemeMode.DARK -> Palettes.Dark
+        ThemeMode.AMOLED -> Palettes.Amoled
+        ThemeMode.LIGHT -> Palettes.Light
+        ThemeMode.SYSTEM -> if (systemDark) Palettes.Dark else Palettes.Light
+    }
+    VaultColors.apply(palette)
+
+    val isDark = palette.bgRoot.luminance() < 0.5f
     MaterialTheme(
-        colorScheme = VaultDarkScheme,
+        colorScheme = schemeFor(palette, isDark),
         typography = VaultTypography,
         shapes = VaultShapes,
         content = content,
+    )
+}
+
+private fun schemeFor(p: VaultPalette, dark: Boolean): ColorScheme {
+    val base = if (dark) darkColorScheme() else lightColorScheme()
+    return base.copy(
+        primary = p.accent,
+        onPrimary = p.onAccent,
+        secondary = p.textSecondary,
+        onSecondary = p.bgRoot,
+        background = p.bgRoot,
+        onBackground = p.textPrimary,
+        surface = p.bgCard,
+        onSurface = p.textPrimary,
+        surfaceVariant = p.bgElevated,
+        onSurfaceVariant = p.textSecondary,
+        outline = p.borderHover,
+        outlineVariant = p.borderSubtle,
+        error = p.danger,
+        onError = Color.White,
     )
 }

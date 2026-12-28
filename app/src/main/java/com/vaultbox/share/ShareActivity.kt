@@ -61,6 +61,9 @@ import javax.inject.Inject
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 
+private const val NEW_IDEA = -1L
+private const val RECENT_IDEAS_LIMIT = 20
+
 @AndroidEntryPoint
 class ShareActivity : ComponentActivity() {
 
@@ -111,8 +114,11 @@ private fun ShareSheet(
 
     val projects by projectRepository.observeActive()
         .collectAsStateWithLifecycle(initialValue = emptyList())
+    val recentIdeas by ideaRepository.observeRecent(RECENT_IDEAS_LIMIT)
+        .collectAsStateWithLifecycle(initialValue = emptyList())
 
     val inboxName = stringResource(R.string.inbox_title)
+    val untitled = stringResource(R.string.idea_untitled)
     fun labelOf(project: ProjectEntity): String =
         if (project.isSystem) inboxName else project.name
 
@@ -124,6 +130,9 @@ private fun ShareSheet(
     } else {
         stringResource(R.string.share_note_default)
     }
+
+    var targetIdeaId by rememberSaveable { mutableStateOf(NEW_IDEA) }
+    val isNewIdea = targetIdeaId == NEW_IDEA
 
     var title by rememberSaveable { mutableStateOf(draft.suggestedTitle) }
     var note by rememberSaveable { mutableStateOf(draft.suggestedNote) }
@@ -160,9 +169,15 @@ private fun ShareSheet(
     }
 
     var saving by remember { mutableStateOf(false) }
-    val canSave = !saving && (duplicateProjectId == null || allowDuplicate)
+    val canSave = !saving && if (isNewIdea) {
+        duplicateProjectId == null || allowDuplicate
+    } else {
+        selectedLink != null
+    }
 
     val savedText = stringResource(R.string.share_saved)
+    val linkAddedText = stringResource(R.string.share_link_added)
+    val needLinkText = stringResource(R.string.share_need_link)
     val failedText = stringResource(R.string.share_save_failed)
 
     Box(
@@ -220,25 +235,8 @@ private fun ShareSheet(
                     overflow = TextOverflow.Ellipsis,
                 )
 
-                OutlinedTextField(
-                    value = title,
-                    onValueChange = { title = it },
-                    modifier = Modifier.fillMaxWidth(),
-                    label = { Text(stringResource(R.string.share_title_hint)) },
-                    singleLine = true,
-                )
-
-                OutlinedTextField(
-                    value = note,
-                    onValueChange = { note = it },
-                    modifier = Modifier.fillMaxWidth(),
-                    label = { Text(stringResource(R.string.share_note_hint)) },
-                    minLines = 2,
-                    maxLines = 6,
-                )
-
                 Text(
-                    text = stringResource(R.string.share_project_label),
+                    text = stringResource(R.string.share_target_label),
                     style = MaterialTheme.typography.labelLarge,
                     color = VaultColors.TextSecondary,
                 )
@@ -246,23 +244,65 @@ private fun ShareSheet(
                     modifier = Modifier.horizontalScroll(rememberScrollState()),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    projects.forEach { project ->
+                    FilterChip(
+                        selected = isNewIdea,
+                        onClick = { targetIdeaId = NEW_IDEA },
+                        label = { Text(stringResource(R.string.share_target_new)) },
+                    )
+                    recentIdeas.forEach { idea ->
                         FilterChip(
-                            selected = project.id == selectedProjectId,
-                            onClick = { selectedProjectId = project.id },
-                            label = { Text(labelOf(project)) },
+                            selected = targetIdeaId == idea.id,
+                            onClick = { targetIdeaId = idea.id },
+                            label = { Text(idea.title.ifBlank { untitled }) },
                         )
                     }
                 }
 
-                if (duplicateProjectId != null && !allowDuplicate) {
-                    Text(
-                        text = duplicateMessage,
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = VaultColors.Danger,
+                if (isNewIdea) {
+                    OutlinedTextField(
+                        value = title,
+                        onValueChange = { title = it },
+                        modifier = Modifier.fillMaxWidth(),
+                        label = { Text(stringResource(R.string.share_title_hint)) },
+                        singleLine = true,
                     )
-                    TextButton(onClick = { allowDuplicate = true }) {
-                        Text(stringResource(R.string.share_save_anyway))
+
+                    OutlinedTextField(
+                        value = note,
+                        onValueChange = { note = it },
+                        modifier = Modifier.fillMaxWidth(),
+                        label = { Text(stringResource(R.string.share_note_hint)) },
+                        minLines = 2,
+                        maxLines = 6,
+                    )
+
+                    Text(
+                        text = stringResource(R.string.share_project_label),
+                        style = MaterialTheme.typography.labelLarge,
+                        color = VaultColors.TextSecondary,
+                    )
+                    Row(
+                        modifier = Modifier.horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        projects.forEach { project ->
+                            FilterChip(
+                                selected = project.id == selectedProjectId,
+                                onClick = { selectedProjectId = project.id },
+                                label = { Text(labelOf(project)) },
+                            )
+                        }
+                    }
+
+                    if (duplicateProjectId != null && !allowDuplicate) {
+                        Text(
+                            text = duplicateMessage,
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = VaultColors.Danger,
+                        )
+                        TextButton(onClick = { allowDuplicate = true }) {
+                            Text(stringResource(R.string.share_save_anyway))
+                        }
                     }
                 }
 
@@ -284,17 +324,28 @@ private fun ShareSheet(
                             saving = true
                             scope.launch {
                                 try {
-                                    ideaRepository.save(
-                                        NewIdea(
-                                            title = title.trim().ifEmpty { defaultTitle },
-                                            note = note.trim(),
-                                            url = selectedLink?.originalUrl,
-                                            normalizedUrl = selectedLink?.normalizedUrl,
-                                            sourceType = selectedLink?.sourceType ?: SourceType.TEXT,
-                                            projectId = selectedProjectId,
-                                        ),
-                                    )
-                                    Toast.makeText(context, savedText, Toast.LENGTH_SHORT).show()
+                                    if (isNewIdea) {
+                                        ideaRepository.save(
+                                            NewIdea(
+                                                title = title.trim().ifEmpty { defaultTitle },
+                                                note = note.trim(),
+                                                url = selectedLink?.originalUrl,
+                                                normalizedUrl = selectedLink?.normalizedUrl,
+                                                sourceType = selectedLink?.sourceType ?: SourceType.TEXT,
+                                                projectId = selectedProjectId,
+                                            ),
+                                        )
+                                        Toast.makeText(context, savedText, Toast.LENGTH_SHORT).show()
+                                    } else {
+                                        val link = selectedLink
+                                        if (link == null) {
+                                            saving = false
+                                            Toast.makeText(context, needLinkText, Toast.LENGTH_SHORT).show()
+                                            return@launch
+                                        }
+                                        ideaRepository.addLink(targetIdeaId, link)
+                                        Toast.makeText(context, linkAddedText, Toast.LENGTH_SHORT).show()
+                                    }
                                     onSaved()
                                 } catch (e: CancellationException) {
                                     throw e
@@ -308,7 +359,11 @@ private fun ShareSheet(
                             .weight(1f)
                             .heightIn(min = 48.dp),
                     ) {
-                        Text(stringResource(R.string.share_save))
+                        Text(
+                            stringResource(
+                                if (isNewIdea) R.string.share_save else R.string.share_save_to_idea,
+                            ),
+                        )
                     }
                 }
             }

@@ -19,6 +19,8 @@ import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.coroutines.flow.Flow
 
+private val VIDEO_TYPES = listOf(SourceType.YOUTUBE, SourceType.TIKTOK, SourceType.INSTAGRAM).map { it.name }
+
 data class NewIdea(
     val title: String,
     val note: String,
@@ -46,6 +48,9 @@ class IdeaRepository @Inject constructor(
     fun observeLinks(ideaId: Long): Flow<List<IdeaLinkEntity>> = ideaLinkDao.observeForIdea(ideaId)
 
     fun observeTags(ideaId: Long): Flow<List<TagEntity>> = tagDao.observeTagsForIdea(ideaId)
+
+    /** Все ссылки на видео из неудалённых идей, новые сверху. */
+    fun observeVideoLinks(): Flow<List<IdeaLinkEntity>> = ideaLinkDao.observeByTypes(VIDEO_TYPES)
 
     suspend fun getById(id: Long): IdeaEntity? = ideaDao.getById(id)
 

@@ -115,6 +115,8 @@ fun SettingsScreen(
 
         SettingsRow(title = stringResource(R.string.settings_trash), onClick = onOpenTrash)
 
+        ThemeChooser()
+
         Text(
             text = stringResource(R.string.backup_title),
             style = MaterialTheme.typography.labelLarge,

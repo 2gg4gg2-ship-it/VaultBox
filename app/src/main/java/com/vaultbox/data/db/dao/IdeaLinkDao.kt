@@ -13,6 +13,12 @@ interface IdeaLinkDao {
     @Query("SELECT * FROM idea_links WHERE ideaId = :ideaId ORDER BY createdAt ASC")
     fun observeForIdea(ideaId: Long): Flow<List<IdeaLinkEntity>>
 
+    @Query(
+        "SELECT l.* FROM idea_links l INNER JOIN ideas i ON i.id = l.ideaId " +
+            "WHERE i.deletedAt IS NULL AND l.sourceType IN (:types) ORDER BY l.createdAt DESC"
+    )
+    fun observeByTypes(types: List<String>): Flow<List<IdeaLinkEntity>>
+
     @Query("SELECT * FROM idea_links WHERE ideaId = :ideaId ORDER BY createdAt ASC")
     suspend fun listForIdea(ideaId: Long): List<IdeaLinkEntity>
 
