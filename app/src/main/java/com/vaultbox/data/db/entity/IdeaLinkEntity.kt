@@ -1,5 +1,6 @@
 package com.vaultbox.data.db.entity
 
+import androidx.room.ColumnInfo
 import androidx.room.Entity
 import androidx.room.ForeignKey
 import androidx.room.Index
@@ -26,4 +27,5 @@ data class IdeaLinkEntity(
     val sourceType: SourceType,
     val createdAt: Long,
     val thumbnailPath: String? = null,
+    @ColumnInfo(defaultValue = "0") val watched: Boolean = false,
 )

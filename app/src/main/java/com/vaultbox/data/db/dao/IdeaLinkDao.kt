@@ -37,6 +37,12 @@ interface IdeaLinkDao {
     @Query("UPDATE idea_links SET thumbnailPath = :path WHERE id = :id")
     suspend fun setThumbnail(id: Long, path: String): Int
 
+    @Query("UPDATE idea_links SET thumbnailPath = NULL WHERE id = :id")
+    suspend fun clearThumbnail(id: Long): Int
+
+    @Query("UPDATE idea_links SET watched = :watched WHERE id = :id")
+    suspend fun setWatched(id: Long, watched: Boolean): Int
+
     @Query("DELETE FROM idea_links WHERE id = :id")
     suspend fun delete(id: Long): Int
 }

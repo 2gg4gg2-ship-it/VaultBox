@@ -1,10 +1,8 @@
 package com.vaultbox.ui.feed
 
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -12,8 +10,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
@@ -28,12 +24,9 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.vaultbox.R
 import com.vaultbox.data.db.entity.IdeaEntity
-import com.vaultbox.domain.model.IdeaStatus
 import com.vaultbox.ui.components.EmptyState
 import com.vaultbox.ui.components.IdeaCard
 import com.vaultbox.ui.theme.VaultColors
-
-private const val ALL_FILTER = "ALL"
 
 @Composable
 fun FeedScreen(
@@ -51,10 +44,7 @@ fun FeedScreen(
     }
 
     var query by rememberSaveable { mutableStateOf("") }
-    var statusFilter by rememberSaveable { mutableStateOf(ALL_FILTER) }
-    val visible = remember(ideas, query, statusFilter) {
-        filterIdeas(ideas, query, statusFilter)
-    }
+    val visible = remember(ideas, query) { filterIdeas(ideas, query) }
 
     Column(
         modifier = modifier
@@ -68,25 +58,6 @@ fun FeedScreen(
             placeholder = { Text(stringResource(R.string.search_hint)) },
             singleLine = true,
         )
-        Spacer(modifier = Modifier.height(10.dp))
-
-        Row(
-            modifier = Modifier.horizontalScroll(rememberScrollState()),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            FilterChip(
-                selected = statusFilter == ALL_FILTER,
-                onClick = { statusFilter = ALL_FILTER },
-                label = { Text(stringResource(R.string.filter_all)) },
-            )
-            IdeaStatus.entries.forEach { item ->
-                FilterChip(
-                    selected = statusFilter == item.name,
-                    onClick = { statusFilter = item.name },
-                    label = { Text(statusLabel(item)) },
-                )
-            }
-        }
         Spacer(modifier = Modifier.height(12.dp))
 
         if (visible.isEmpty()) {
@@ -109,23 +80,14 @@ fun FeedScreen(
     }
 }
 
-private fun filterIdeas(ideas: List<IdeaEntity>, query: String, statusFilter: String): List<IdeaEntity> {
+private fun filterIdeas(ideas: List<IdeaEntity>, query: String): List<IdeaEntity> {
     val needle = normalizeText(query)
+    if (needle.isEmpty()) return ideas
     return ideas.filter { idea ->
-        val statusOk = statusFilter == ALL_FILTER || idea.status.name == statusFilter
-        val queryOk = needle.isEmpty() || listOf(idea.title, idea.note, idea.normalizedUrl.orEmpty(), idea.url.orEmpty())
+        listOf(idea.title, idea.note, idea.normalizedUrl.orEmpty(), idea.url.orEmpty())
             .any { normalizeText(it).contains(needle) }
-        statusOk && queryOk
     }
 }
 
 private fun normalizeText(text: String): String =
     text.lowercase().replace('ё', 'е').trim()
-
-@Composable
-private fun statusLabel(status: IdeaStatus): String = when (status) {
-    IdeaStatus.NEW -> stringResource(R.string.status_new)
-    IdeaStatus.IN_PROGRESS -> stringResource(R.string.status_in_progress)
-    IdeaStatus.DONE -> stringResource(R.string.status_done)
-    IdeaStatus.REJECTED -> stringResource(R.string.status_rejected)
-}

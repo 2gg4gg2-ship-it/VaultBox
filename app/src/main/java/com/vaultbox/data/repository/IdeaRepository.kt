@@ -165,6 +165,16 @@ class IdeaRepository @Inject constructor(
         previewScheduler.schedule(linkId)
     }
 
+    suspend fun setWatched(linkId: Long, watched: Boolean) {
+        ideaLinkDao.setWatched(linkId, watched)
+    }
+
+    /** Сбрасывает обложку ролика и ищет её заново. */
+    suspend fun refreshCover(linkId: Long) {
+        ideaLinkDao.clearThumbnail(linkId)
+        previewScheduler.reschedule(linkId)
+    }
+
     suspend fun deleteLink(linkId: Long) {
         ideaLinkDao.delete(linkId)
     }

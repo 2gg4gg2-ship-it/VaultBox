@@ -19,6 +19,25 @@ class ProjectRepository @Inject constructor(
 
     suspend fun getById(id: Long): ProjectEntity? = projectDao.getById(id)
 
+    /** Создаёт новую папку (проект). Имя должно быть уникальным, иначе бросает исключение. */
+    suspend fun create(name: String, colorArgb: Int): Long {
+        val now = System.currentTimeMillis()
+        return projectDao.insert(
+            ProjectEntity(
+                uid = UUID.randomUUID().toString(),
+                name = name.trim(),
+                colorArgb = colorArgb,
+                iconKey = "folder",
+                sortOrder = 1000,
+                isPinned = false,
+                isArchived = false,
+                isSystem = false,
+                createdAt = now,
+                updatedAt = now,
+            ),
+        )
+    }
+
     /** Создаёт шаблонные проекты один раз, при первом запуске. */
     suspend fun ensureDefaultProjects() {
         val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)

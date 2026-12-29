@@ -1,14 +1,14 @@
 package com.vaultbox.ui.navigation
 
+import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Build
 import androidx.compose.material.icons.filled.Home
-import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.List
+import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.Icon
 import androidx.compose.material3.NavigationBar
@@ -20,33 +20,34 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.vaultbox.R
 import com.vaultbox.data.backup.BackupService
 import com.vaultbox.data.repository.IdeaRepository
 import com.vaultbox.data.repository.ProjectRepository
-import com.vaultbox.ui.buildtz.BuildTzScreen
-import com.vaultbox.ui.components.EmptyState
 import com.vaultbox.ui.feed.FeedScreen
 import com.vaultbox.ui.idea.IdeaEditScreen
 import com.vaultbox.ui.projects.ProjectDetailScreen
 import com.vaultbox.ui.projects.ProjectsScreen
 import com.vaultbox.ui.settings.SettingsScreen
-import com.vaultbox.ui.video.VideoScreen
-import com.vaultbox.ui.video.WatchScreen
 import com.vaultbox.ui.settings.TrashScreen
+import com.vaultbox.ui.theme.ProjectAccents
 import com.vaultbox.ui.theme.VaultColors
+import com.vaultbox.ui.video.VideoScreen
+import kotlinx.coroutines.launch
 
 enum class MainTab(@StringRes val labelRes: Int, val icon: ImageVector) {
     FEED(R.string.tab_feed, Icons.Default.Home),
     VIDEO(R.string.tab_video, Icons.Default.PlayArrow),
     PROJECTS(R.string.tab_projects, Icons.Default.List),
-    BUILD(R.string.tab_build, Icons.Default.Build),
     SETTINGS(R.string.tab_settings, Icons.Default.Settings),
 }
 
@@ -55,7 +56,6 @@ sealed interface Screen {
     data class ProjectDetail(val projectId: Long) : Screen
     data class IdeaEdit(val ideaId: Long?, val projectId: Long, val fromProjectId: Long?) : Screen
     data object Trash : Screen
-    data class Watch(val url: String) : Screen
 }
 
 private const val RECENT_LIMIT = 200
@@ -69,11 +69,14 @@ fun VaultApp(
     var tabIndex by rememberSaveable { mutableStateOf(0) }
     var screen by remember { mutableStateOf<Screen>(Screen.Tabs) }
 
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
     val ideas by ideaRepository.observeRecent(RECENT_LIMIT)
         .collectAsStateWithLifecycle(initialValue = emptyList())
     val projects by projectRepository.observeActive()
         .collectAsStateWithLifecycle(initialValue = emptyList())
     val inboxName = stringResource(R.string.inbox_title)
+    val duplicateText = stringResource(R.string.project_exists)
 
     BackHandler(enabled = screen != Screen.Tabs) {
         screen = when (val current = screen) {
@@ -121,17 +124,23 @@ fun VaultApp(
                         MainTab.VIDEO -> VideoScreen(
                             ideaRepository = ideaRepository,
                             ideas = ideas,
-                            onWatch = { url -> screen = Screen.Watch(url) },
+                            projects = projects,
                         )
                         MainTab.PROJECTS -> ProjectsScreen(
                             projects = projects,
                             onProjectClick = { project ->
                                 screen = Screen.ProjectDetail(project.id)
                             },
-                        )
-                        MainTab.BUILD -> BuildTzScreen(
-                            projects = projects,
-                            ideaRepository = ideaRepository,
+                            onCreate = { name ->
+                                scope.launch {
+                                    try {
+                                        val color = ProjectAccents.All[projects.size % ProjectAccents.All.size]
+                                        projectRepository.create(name, color.toArgb())
+                                    } catch (e: Exception) {
+                                        Toast.makeText(context, duplicateText, Toast.LENGTH_SHORT).show()
+                                    }
+                                }
+                            },
                         )
                         MainTab.SETTINGS -> SettingsScreen(
                             onOpenTrash = { screen = Screen.Trash },
@@ -166,11 +175,6 @@ fun VaultApp(
                 },
             )
         }
-
-        is Screen.Watch -> WatchScreen(
-            url = current.url,
-            onBack = { screen = Screen.Tabs },
-        )
 
         Screen.Trash -> TrashScreen(
             ideaRepository = ideaRepository,

@@ -107,4 +107,11 @@
     <string name="theme_dark">Тёмная</string>
     <string name="theme_light">Светлая</string>
     <string name="theme_amoled">AMOLED</string>
+    <string name="project_create">Новая папка</string>
+    <string name="project_name_hint">Название папки</string>
+    <string name="project_exists">Папка с таким названием уже есть</string>
+    <string name="video_filter_all">Все</string>
+    <string name="video_watched">Посмотрел</string>
+    <string name="video_cover_refresh">Обновить обложку</string>
+    <string name="video_open">Открыть</string>
 </resources>

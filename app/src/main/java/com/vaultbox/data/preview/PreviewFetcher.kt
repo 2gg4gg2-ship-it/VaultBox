@@ -16,12 +16,12 @@ import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import org.json.JSONException
 import org.json.JSONObject
 
 /**
- * Загружает обложку ссылки и сохраняет её в приложение как WebP.
- * Возвращает путь к файлу или null, если обложки нет.
- * Сетевые ошибки бросаются как IOException, чтобы WorkManager повторил попытку.
+ * Ищет обложку ролика. Пробует варианты по очереди и сохраняет первый удачный:
+ * YouTube — несколько размеров кадра, TikTok — oEmbed и страница, остальные — метатеги страницы.
  */
 @Singleton
 class PreviewFetcher @Inject constructor(
@@ -30,33 +30,64 @@ class PreviewFetcher @Inject constructor(
 
     suspend fun fetchCover(linkId: Long, url: String, sourceType: SourceType): String? =
         withContext(Dispatchers.IO) {
-            val imageUrl = when (sourceType) {
-                SourceType.YOUTUBE -> youtubeThumbnail(url)
-                SourceType.TIKTOK -> oembedThumbnail("https://www.tiktok.com/oembed?url=", url)
-                else -> ogImage(url)
-            } ?: return@withContext null
-
-            val bytes = download(imageUrl) ?: return@withContext null
-            val bitmap = BitmapFactory.decodeByteArray(bytes, 0, bytes.size) ?: return@withContext null
-            save(linkId, bitmap)
+            var networkFailed = false
+            for (candidate in coverCandidates(url, sourceType)) {
+                val bytes: ByteArray? = try {
+                    download(candidate)
+                } catch (e: IOException) {
+                    networkFailed = true
+                    null
+                }
+                if (bytes == null || bytes.size < MIN_IMAGE_BYTES) continue
+                val bitmap = BitmapFactory.decodeByteArray(bytes, 0, bytes.size) ?: continue
+                return@withContext save(linkId, bitmap)
+            }
+            if (networkFailed) throw IOException("Cover download failed")
+            null
         }
 
-    private fun youtubeThumbnail(url: String): String? {
-        val id = YOUTUBE_ID.find(url)?.groupValues?.get(1) ?: return null
-        return "https://i.ytimg.com/vi/$id/hqdefault.jpg"
+    private fun coverCandidates(url: String, sourceType: SourceType): List<String> {
+        val result = linkedSetOf<String>()
+        when (sourceType) {
+            SourceType.YOUTUBE -> {
+                val id = YOUTUBE_ID.find(url)?.groupValues?.get(1)
+                if (id != null) {
+                    listOf("maxresdefault", "sddefault", "hqdefault", "mqdefault").forEach { quality ->
+                        result += "https://i.ytimg.com/vi/$id/$quality.jpg"
+                    }
+                }
+            }
+            SourceType.TIKTOK -> {
+                oembedThumbnail("https://www.tiktok.com/oembed?url=", url)?.let { result += it }
+                result += pageImages(url)
+            }
+            else -> result += pageImages(url)
+        }
+        return result.toList()
     }
 
     private fun oembedThumbnail(endpoint: String, url: String): String? {
         val body = readText(endpoint + URLEncoder.encode(url, "UTF-8")) ?: return null
-        return JSONObject(body).optString("thumbnail_url").takeIf { it.isNotEmpty() }
+        return try {
+            JSONObject(body).optString("thumbnail_url").takeIf { it.isNotEmpty() }
+        } catch (e: JSONException) {
+            null
+        }
     }
 
-    private fun ogImage(pageUrl: String): String? {
-        val html = readText(pageUrl, MAX_HTML_BYTES) ?: return null
-        val found = OG_IMAGE.find(html)?.groupValues?.get(1)
-            ?: OG_IMAGE_REVERSED.find(html)?.groupValues?.get(1)
-            ?: return null
-        return URL(URL(pageUrl), found).toString()
+    private fun pageImages(pageUrl: String): List<String> {
+        val html = readText(pageUrl, MAX_HTML_BYTES) ?: return emptyList()
+        val found = mutableListOf<String>()
+        META_CONTENT_FIRST.findAll(html).forEach { found += it.groupValues[1] }
+        META_PROPERTY_FIRST.findAll(html).forEach { found += it.groupValues[1] }
+        LINK_IMAGE_SRC.findAll(html).forEach { found += it.groupValues[1] }
+        return found.mapNotNull { resolve(pageUrl, it) }
+    }
+
+    private fun resolve(pageUrl: String, raw: String): String? = try {
+        URL(URL(pageUrl), raw.replace("&amp;", "&")).toString()
+    } catch (e: Exception) {
+        null
     }
 
     private fun readText(url: String, maxBytes: Int = MAX_JSON_BYTES): String? {
@@ -98,6 +129,7 @@ class PreviewFetcher @Inject constructor(
         connection.readTimeout = TIMEOUT_MS
         connection.instanceFollowRedirects = true
         connection.setRequestProperty("User-Agent", USER_AGENT)
+        connection.setRequestProperty("Accept", "image/webp,image/*,text/html,*/*")
         return connection
     }
 
@@ -149,6 +181,7 @@ class PreviewFetcher @Inject constructor(
         const val MAX_HTML_BYTES = 512 * 1024
         const val MAX_JSON_BYTES = 64 * 1024
         const val MAX_IMAGE_BYTES = 4 * 1024 * 1024
+        const val MIN_IMAGE_BYTES = 2_000
         const val MAX_SIDE_PX = 640
         const val WEBP_QUALITY = 85
         const val USER_AGENT =
@@ -156,12 +189,16 @@ class PreviewFetcher @Inject constructor(
 
         val YOUTUBE_ID = Regex("""(?:v=|youtu\.be/|shorts/)([A-Za-z0-9_-]{6,})""")
         val PRIVATE_172 = Regex("""172\.(1[6-9]|2\d|3[01])\..*""")
-        val OG_IMAGE = Regex(
+        val META_CONTENT_FIRST = Regex(
+            """<meta[^>]+content=["']([^"']+)["'][^>]*(?:property|name)=["'](?:og|twitter):image(?::src)?["']""",
+            RegexOption.IGNORE_CASE,
+        )
+        val META_PROPERTY_FIRST = Regex(
             """<meta[^>]+(?:property|name)=["'](?:og|twitter):image(?::src)?["'][^>]*content=["']([^"']+)["']""",
             RegexOption.IGNORE_CASE,
         )
-        val OG_IMAGE_REVERSED = Regex(
-            """<meta[^>]+content=["']([^"']+)["'][^>]*(?:property|name)=["'](?:og|twitter):image(?::src)?["']""",
+        val LINK_IMAGE_SRC = Regex(
+            """<link[^>]+rel=["']image_src["'][^>]+href=["']([^"']+)["']""",
             RegexOption.IGNORE_CASE,
         )
     }

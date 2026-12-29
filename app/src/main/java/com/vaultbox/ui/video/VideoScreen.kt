@@ -1,5 +1,9 @@
 package com.vaultbox.ui.video
 
+import android.content.ActivityNotFoundException
+import android.content.Context
+import android.content.Intent
+import android.net.Uri
 import android.widget.Toast
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.horizontalScroll
@@ -7,6 +11,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -16,13 +21,18 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material3.Button
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -35,12 +45,14 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.vaultbox.R
 import com.vaultbox.data.db.entity.IdeaEntity
 import com.vaultbox.data.db.entity.IdeaLinkEntity
+import com.vaultbox.data.db.entity.ProjectEntity
 import com.vaultbox.data.repository.IdeaRepository
 import com.vaultbox.data.repository.NewIdea
 import com.vaultbox.domain.model.SystemIds
@@ -50,26 +62,35 @@ import com.vaultbox.ui.components.PlatformBadge
 import com.vaultbox.ui.theme.VaultColors
 import kotlinx.coroutines.launch
 
+private const val ALL_FOLDERS = -1L
 private const val NEW_TARGET = -1L
 
 @Composable
 fun VideoScreen(
     ideaRepository: IdeaRepository,
     ideas: List<IdeaEntity>,
-    onWatch: (String) -> Unit,
+    projects: List<ProjectEntity>,
     modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val untitled = stringResource(R.string.idea_untitled)
+    val inboxName = stringResource(R.string.inbox_title)
+    val allLabel = stringResource(R.string.video_filter_all)
     val newIdeaLabel = stringResource(R.string.video_new_idea)
     val addedText = stringResource(R.string.video_added)
     val invalidText = stringResource(R.string.link_invalid)
     val unknownIdea = stringResource(R.string.video_idea_unknown)
+    val openFailed = stringResource(R.string.open_failed)
 
     val videoLinks by ideaRepository.observeVideoLinks()
         .collectAsStateWithLifecycle(initialValue = emptyList())
-    val ideaTitles = remember(ideas) { ideas.associate { it.id to it.title } }
+    val ideaById = remember(ideas) { ideas.associateBy { it.id } }
+
+    var folderId by rememberSaveable { mutableStateOf(ALL_FOLDERS) }
+    val visible = videoLinks.filter { link ->
+        folderId == ALL_FOLDERS || ideaById[link.ideaId]?.projectId == folderId
+    }
 
     var showAdd by rememberSaveable { mutableStateOf(false) }
     var input by rememberSaveable { mutableStateOf("") }
@@ -87,6 +108,7 @@ fun VideoScreen(
         inputError = false
         input = ""
         val target = targetId
+        val folder = folderId
         scope.launch {
             if (target == NEW_TARGET) {
                 ideaRepository.save(
@@ -96,7 +118,7 @@ fun VideoScreen(
                         url = parsed.originalUrl,
                         normalizedUrl = parsed.normalizedUrl,
                         sourceType = parsed.sourceType,
-                        projectId = SystemIds.INBOX_PROJECT_ID,
+                        projectId = if (folder == ALL_FOLDERS) SystemIds.INBOX_PROJECT_ID else folder,
                     ),
                 )
             } else {
@@ -117,6 +139,26 @@ fun VideoScreen(
                 style = MaterialTheme.typography.titleLarge,
                 color = VaultColors.TextPrimary,
             )
+        }
+
+        item {
+            Row(
+                modifier = Modifier.horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                FilterChip(
+                    selected = folderId == ALL_FOLDERS,
+                    onClick = { folderId = ALL_FOLDERS },
+                    label = { Text(allLabel) },
+                )
+                projects.forEach { project ->
+                    FilterChip(
+                        selected = folderId == project.id,
+                        onClick = { folderId = project.id },
+                        label = { Text(if (project.isSystem) inboxName else project.name) },
+                    )
+                }
+            }
         }
 
         item {
@@ -197,7 +239,7 @@ fun VideoScreen(
             }
         }
 
-        if (videoLinks.isEmpty()) {
+        if (visible.isEmpty()) {
             item {
                 Text(
                     text = stringResource(R.string.video_empty),
@@ -206,11 +248,18 @@ fun VideoScreen(
                 )
             }
         } else {
-            items(videoLinks, key = { it.id }) { link ->
+            items(visible, key = { it.id }) { link ->
                 VideoItem(
                     link = link,
-                    ideaTitle = ideaTitles[link.ideaId]?.ifBlank { untitled } ?: unknownIdea,
-                    onWatch = { onWatch(link.url) },
+                    ideaTitle = ideaById[link.ideaId]?.title?.ifBlank { untitled } ?: unknownIdea,
+                    openLabel = stringResource(R.string.video_open),
+                    refreshLabel = stringResource(R.string.video_cover_refresh),
+                    watchedLabel = stringResource(R.string.video_watched),
+                    onOpen = { openVideo(context, link.url, openFailed) },
+                    onToggleWatched = { checked ->
+                        scope.launch { ideaRepository.setWatched(link.id, checked) }
+                    },
+                    onRefreshCover = { scope.launch { ideaRepository.refreshCover(link.id) } },
                     onDelete = { scope.launch { ideaRepository.deleteLink(link.id) } },
                 )
             }
@@ -222,11 +271,16 @@ fun VideoScreen(
 private fun VideoItem(
     link: IdeaLinkEntity,
     ideaTitle: String,
-    onWatch: () -> Unit,
+    openLabel: String,
+    refreshLabel: String,
+    watchedLabel: String,
+    onOpen: () -> Unit,
+    onToggleWatched: (Boolean) -> Unit,
+    onRefreshCover: () -> Unit,
     onDelete: () -> Unit,
 ) {
     Surface(
-        onClick = onWatch,
+        onClick = onOpen,
         modifier = Modifier.fillMaxWidth(),
         shape = MaterialTheme.shapes.medium,
         color = VaultColors.BgCard,
@@ -247,7 +301,8 @@ private fun VideoItem(
             Text(
                 text = ideaTitle,
                 style = MaterialTheme.typography.titleSmall,
-                color = VaultColors.TextPrimary,
+                color = if (link.watched) VaultColors.TextMuted else VaultColors.TextPrimary,
+                textDecoration = if (link.watched) TextDecoration.LineThrough else null,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
@@ -261,23 +316,52 @@ private fun VideoItem(
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Checkbox(
+                    checked = link.watched,
+                    onCheckedChange = onToggleWatched,
+                )
+                Text(
+                    text = watchedLabel,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = VaultColors.TextSecondary,
+                )
+                Spacer(modifier = Modifier.weight(1f))
+                IconButton(onClick = onDelete) {
+                    Icon(
+                        imageVector = Icons.Default.Close,
+                        contentDescription = null,
+                        tint = VaultColors.TextSecondary,
+                    )
+                }
+            }
+            Row(
+                modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 Button(
-                    onClick = onWatch,
+                    onClick = onOpen,
                     modifier = Modifier
                         .weight(1f)
                         .heightIn(min = 44.dp),
                 ) {
-                    Text(stringResource(R.string.video_watch))
+                    Text(openLabel)
                 }
-                OutlinedButton(
-                    onClick = onDelete,
+                TextButton(
+                    onClick = onRefreshCover,
                     modifier = Modifier.heightIn(min = 44.dp),
                 ) {
-                    Text(stringResource(R.string.video_remove))
+                    Text(refreshLabel)
                 }
             }
         }
+    }
+}
+
+private fun openVideo(context: Context, url: String, failedText: String) {
+    try {
+        context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
+    } catch (e: ActivityNotFoundException) {
+        Toast.makeText(context, failedText, Toast.LENGTH_SHORT).show()
     }
 }

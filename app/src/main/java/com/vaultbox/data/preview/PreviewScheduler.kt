@@ -19,7 +19,12 @@ class PreviewScheduler @Inject constructor(
     @ApplicationContext private val context: Context,
 ) {
 
-    fun schedule(linkId: Long) {
+    fun schedule(linkId: Long) = enqueue(linkId, ExistingWorkPolicy.KEEP)
+
+    /** Запускает поиск обложки заново, даже если задача уже была. */
+    fun reschedule(linkId: Long) = enqueue(linkId, ExistingWorkPolicy.REPLACE)
+
+    private fun enqueue(linkId: Long, policy: ExistingWorkPolicy) {
         val request = OneTimeWorkRequestBuilder<PreviewWorker>()
             .setInputData(workDataOf(PreviewWorker.KEY_LINK_ID to linkId))
             .setConstraints(
@@ -30,6 +35,6 @@ class PreviewScheduler @Inject constructor(
             .setBackoffCriteria(BackoffPolicy.EXPONENTIAL, 30, TimeUnit.SECONDS)
             .build()
         WorkManager.getInstance(context)
-            .enqueueUniqueWork("preview_$linkId", ExistingWorkPolicy.KEEP, request)
+            .enqueueUniqueWork("preview_$linkId", policy, request)
     }
 }

@@ -242,24 +242,6 @@ fun IdeaEditScreen(
         )
 
         Text(
-            text = stringResource(R.string.field_status),
-            style = MaterialTheme.typography.labelLarge,
-            color = VaultColors.TextSecondary,
-        )
-        Row(
-            modifier = Modifier.horizontalScroll(rememberScrollState()),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            IdeaStatus.entries.forEach { item ->
-                FilterChip(
-                    selected = item == status,
-                    onClick = { statusName = item.name },
-                    label = { Text(statusLabel(item)) },
-                )
-            }
-        }
-
-        Text(
             text = stringResource(R.string.field_project),
             style = MaterialTheme.typography.labelLarge,
             color = VaultColors.TextSecondary,
