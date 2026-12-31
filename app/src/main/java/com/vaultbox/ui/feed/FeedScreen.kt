@@ -1,6 +1,7 @@
 package com.vaultbox.ui.feed
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Spacer
@@ -10,6 +11,10 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material3.FloatingActionButton
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
@@ -19,6 +24,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
@@ -31,23 +37,50 @@ import com.vaultbox.ui.theme.VaultColors
 @Composable
 fun FeedScreen(
     ideas: List<IdeaEntity>,
+    searchExtras: Map<Long, String>,
     onIdeaClick: (IdeaEntity) -> Unit,
+    onAddIdea: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    if (ideas.isEmpty()) {
-        EmptyState(
-            title = stringResource(R.string.empty_title),
-            subtitle = stringResource(R.string.empty_subtitle),
-            modifier = modifier,
-        )
-        return
+    Box(modifier = modifier.fillMaxSize()) {
+        if (ideas.isEmpty()) {
+            EmptyState(
+                title = stringResource(R.string.empty_title),
+                subtitle = stringResource(R.string.empty_subtitle),
+            )
+        } else {
+            FeedList(ideas = ideas, searchExtras = searchExtras, onIdeaClick = onIdeaClick)
+        }
+
+        FloatingActionButton(
+            onClick = onAddIdea,
+            modifier = Modifier
+                .align(Alignment.BottomEnd)
+                .padding(16.dp),
+            containerColor = MaterialTheme.colorScheme.primary,
+            contentColor = MaterialTheme.colorScheme.onPrimary,
+        ) {
+            Icon(
+                imageVector = Icons.Default.Add,
+                contentDescription = stringResource(R.string.add_idea),
+            )
+        }
+    }
+}
+
+@Composable
+private fun FeedList(
+    ideas: List<IdeaEntity>,
+    searchExtras: Map<Long, String>,
+    onIdeaClick: (IdeaEntity) -> Unit,
+) {
+    var query by rememberSaveable { mutableStateOf("") }
+    val visible = remember(ideas, searchExtras, query) {
+        filterIdeas(ideas, searchExtras, query)
     }
 
-    var query by rememberSaveable { mutableStateOf("") }
-    val visible = remember(ideas, query) { filterIdeas(ideas, query) }
-
     Column(
-        modifier = modifier
+        modifier = Modifier
             .fillMaxSize()
             .padding(horizontal = 16.dp, vertical = 12.dp),
     ) {
@@ -69,7 +102,7 @@ fun FeedScreen(
         } else {
             LazyColumn(
                 modifier = Modifier.fillMaxSize(),
-                contentPadding = PaddingValues(bottom = 16.dp),
+                contentPadding = PaddingValues(bottom = 96.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 items(visible, key = { it.id }) { idea ->
@@ -80,12 +113,23 @@ fun FeedScreen(
     }
 }
 
-private fun filterIdeas(ideas: List<IdeaEntity>, query: String): List<IdeaEntity> {
+/** Поиск по названию, заметке, ссылкам, тегам и адресу. Регистр и «ё» не важны. */
+private fun filterIdeas(
+    ideas: List<IdeaEntity>,
+    searchExtras: Map<Long, String>,
+    query: String,
+): List<IdeaEntity> {
     val needle = normalizeText(query)
     if (needle.isEmpty()) return ideas
     return ideas.filter { idea ->
-        listOf(idea.title, idea.note, idea.normalizedUrl.orEmpty(), idea.url.orEmpty())
-            .any { normalizeText(it).contains(needle) }
+        val haystack = listOf(
+            idea.title,
+            idea.note,
+            idea.normalizedUrl.orEmpty(),
+            idea.url.orEmpty(),
+            searchExtras[idea.id].orEmpty(),
+        )
+        haystack.any { normalizeText(it).contains(needle) }
     }
 }
 

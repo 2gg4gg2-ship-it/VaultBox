@@ -114,4 +114,18 @@
     <string name="video_watched">Посмотрел</string>
     <string name="video_cover_refresh">Обновить обложку</string>
     <string name="video_open">Открыть</string>
+    <string name="markdown_export">Экспорт в Markdown</string>
+    <string name="markdown_exported">Экспорт готов: идей %1$d</string>
+    <string name="markdown_failed">Не удалось экспортировать</string>
+    <string name="clipboard_paste">Вставить из буфера</string>
+    <string name="clipboard_empty">В буфере нет текста</string>
+    <string name="auto_backup_title">Автокопия</string>
+    <string name="auto_backup_on">Включена: копия раз в неделю в выбранную папку</string>
+    <string name="auto_backup_off">Выключена</string>
+    <string name="auto_backup_choose">Выбрать папку для копий</string>
+    <string name="auto_backup_enabled">Автокопия включена</string>
+    <string name="auto_backup_disable">Выключить автокопию</string>
+    <string name="auto_backup_disabled">Автокопия выключена</string>
+    <string name="pin">Закрепить</string>
+    <string name="unpin">Открепить</string>
 </resources>

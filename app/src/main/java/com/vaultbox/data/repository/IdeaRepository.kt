@@ -4,6 +4,7 @@ import androidx.room.withTransaction
 import com.vaultbox.data.db.VaultDatabase
 import com.vaultbox.data.db.dao.IdeaDao
 import com.vaultbox.data.db.dao.IdeaLinkDao
+import com.vaultbox.data.db.dao.IdeaSearchRow
 import com.vaultbox.data.db.dao.TagDao
 import com.vaultbox.data.db.entity.IdeaEntity
 import com.vaultbox.data.db.entity.IdeaLinkEntity
@@ -18,6 +19,7 @@ import java.util.UUID
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.combine
 
 private val VIDEO_TYPES = listOf(SourceType.YOUTUBE, SourceType.TIKTOK, SourceType.INSTAGRAM).map { it.name }
 
@@ -42,6 +44,9 @@ class IdeaRepository @Inject constructor(
     fun observeRecent(limit: Int): Flow<List<IdeaEntity>> = ideaDao.observeRecent(limit)
 
     fun observeByProject(projectId: Long): Flow<List<IdeaEntity>> = ideaDao.observeByProject(projectId)
+
+    /** Все неудалённые идеи без ограничения по количеству. */
+    fun observeActive(): Flow<List<IdeaEntity>> = ideaDao.observeAllActive()
 
     fun observeDeleted(): Flow<List<IdeaEntity>> = ideaDao.observeDeleted()
 
@@ -174,6 +179,18 @@ class IdeaRepository @Inject constructor(
         ideaLinkDao.clearThumbnail(linkId)
         previewScheduler.reschedule(linkId)
     }
+
+    suspend fun setIdeaPinned(id: Long, pinned: Boolean) {
+        ideaDao.setPinned(id, pinned)
+    }
+
+    /** Текст для поиска по ссылкам и тегам: ideaId -> строка. */
+    fun observeSearchExtras(): Flow<Map<Long, String>> =
+        combine(ideaLinkDao.observeLinkText(), tagDao.observeTagText()) { links, tags ->
+            (links + tags)
+                .groupBy { it.ideaId }
+                .mapValues { (_, rows) -> rows.mapNotNull { it.text }.joinToString(" ") }
+        }
 
     suspend fun deleteLink(linkId: Long) {
         ideaLinkDao.delete(linkId)

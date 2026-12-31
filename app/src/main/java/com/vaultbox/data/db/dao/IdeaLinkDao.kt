@@ -22,6 +22,9 @@ interface IdeaLinkDao {
     @Query("SELECT * FROM idea_links WHERE ideaId = :ideaId ORDER BY createdAt ASC")
     suspend fun listForIdea(ideaId: Long): List<IdeaLinkEntity>
 
+    @Query("SELECT ideaId AS ideaId, url AS text FROM idea_links")
+    fun observeLinkText(): Flow<List<IdeaSearchRow>>
+
     @Query("SELECT * FROM idea_links")
     suspend fun listAll(): List<IdeaLinkEntity>
 
@@ -46,3 +49,6 @@ interface IdeaLinkDao {
     @Query("DELETE FROM idea_links WHERE id = :id")
     suspend fun delete(id: Long): Int
 }
+
+/** Строка для поиска: идея и текст (ссылка или тег). */
+data class IdeaSearchRow(val ideaId: Long, val text: String?)

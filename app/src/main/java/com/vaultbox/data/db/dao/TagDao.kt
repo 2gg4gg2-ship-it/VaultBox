@@ -4,6 +4,7 @@ import androidx.room.Dao
 import androidx.room.Insert
 import androidx.room.OnConflictStrategy
 import androidx.room.Query
+import com.vaultbox.data.db.dao.IdeaSearchRow
 import com.vaultbox.data.db.entity.IdeaTagCrossRef
 import com.vaultbox.data.db.entity.TagEntity
 import kotlinx.coroutines.flow.Flow
@@ -13,6 +14,9 @@ interface TagDao {
 
     @Query("SELECT * FROM tags ORDER BY name COLLATE NOCASE ASC")
     fun observeAll(): Flow<List<TagEntity>>
+
+    @Query("SELECT it.ideaId AS ideaId, t.name AS text FROM idea_tags it INNER JOIN tags t ON t.id = it.tagId")
+    fun observeTagText(): Flow<List<IdeaSearchRow>>
 
     @Query("SELECT * FROM tags")
     suspend fun listAllTags(): List<TagEntity>

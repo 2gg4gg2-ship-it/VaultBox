@@ -175,7 +175,6 @@ fun IdeaEditScreen(
         val chosenStatus = status
         val chosenProject = projectId
         val links = pending
-        val tagsSnapshot = tags
         val id = ideaId
         scope.launch {
             if (id == null) {
@@ -205,7 +204,6 @@ fun IdeaEditScreen(
                     ),
                     links,
                 )
-                ideaRepository.setTags(newId, tagsSnapshot)
             } else {
                 val base = original ?: return@launch
                 ideaRepository.update(
@@ -216,7 +214,6 @@ fun IdeaEditScreen(
                         status = chosenStatus,
                     ),
                 )
-                ideaRepository.setTags(base.id, tagsSnapshot)
             }
             onDone()
         }
@@ -260,39 +257,6 @@ fun IdeaEditScreen(
         }
 
         Text(
-            text = stringResource(R.string.field_tags),
-            style = MaterialTheme.typography.labelLarge,
-            color = VaultColors.TextSecondary,
-        )
-        Row(
-            modifier = Modifier.horizontalScroll(rememberScrollState()),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            tags.forEach { tag ->
-                FilterChip(
-                    selected = true,
-                    onClick = { tags = tags - tag },
-                    label = { Text("#$tag") },
-                )
-            }
-        }
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            OutlinedTextField(
-                value = tagInput,
-                onValueChange = { tagInput = it },
-                modifier = Modifier.weight(1f),
-                label = { Text(stringResource(R.string.field_tag)) },
-                singleLine = true,
-            )
-            OutlinedButton(onClick = { addTag() }) {
-                Text(stringResource(R.string.add_tag))
-            }
-        }
-
-        Text(
             text = stringResource(R.string.links_title, shown.size),
             style = MaterialTheme.typography.titleSmall,
             color = VaultColors.TextPrimary,
@@ -328,7 +292,7 @@ fun IdeaEditScreen(
             onClick = { addLink() },
             modifier = Modifier
                 .fillMaxWidth()
-                .heightIn(min = 48.dp),
+                .heightIn(min = 52.dp),
         ) {
             Text(stringResource(R.string.add_link))
         }
@@ -342,11 +306,28 @@ fun IdeaEditScreen(
             maxLines = 10,
         )
 
+        if (ideaId != null) {
+            val pinned = original?.isPinned == true
+            OutlinedButton(
+                onClick = {
+                    scope.launch {
+                        ideaRepository.setIdeaPinned(ideaId, !pinned)
+                        original = ideaRepository.getById(ideaId)
+                    }
+                },
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = 52.dp),
+            ) {
+                Text(stringResource(if (pinned) R.string.unpin else R.string.pin))
+            }
+        }
+
         Button(
             onClick = { save() },
             modifier = Modifier
                 .fillMaxWidth()
-                .heightIn(min = 48.dp),
+                .heightIn(min = 52.dp),
         ) {
             Text(stringResource(R.string.save))
         }
@@ -361,7 +342,7 @@ fun IdeaEditScreen(
                 },
                 modifier = Modifier
                     .fillMaxWidth()
-                    .heightIn(min = 48.dp),
+                    .heightIn(min = 52.dp),
             ) {
                 Text(stringResource(R.string.delete_idea))
             }
@@ -403,7 +384,7 @@ private fun LinkRow(link: ShownLink, onOpen: () -> Unit, onDelete: () -> Unit) {
             }
             OutlinedButton(
                 onClick = onOpen,
-                modifier = Modifier.heightIn(min = 44.dp),
+                modifier = Modifier.heightIn(min = 48.dp),
             ) {
                 Text(stringResource(R.string.open))
             }

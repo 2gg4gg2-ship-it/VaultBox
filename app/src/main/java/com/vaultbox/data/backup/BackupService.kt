@@ -301,6 +301,35 @@ class BackupService @Inject constructor(
         }
     }
 
+    /** Экспорт одной папки в Markdown: название, теги, ссылки и заметка каждой идеи. */
+    suspend fun exportProjectMarkdown(projectId: Long, projectName: String, uri: Uri): Int =
+        withContext(Dispatchers.IO) {
+            val ideas = ideaDao.listByProject(projectId)
+            val text = buildString {
+                appendLine("# $projectName")
+                appendLine()
+                ideas.forEach { idea ->
+                    appendLine("## ${idea.title.ifBlank { "Без названия" }}")
+                    val tags = tagDao.tagsForIdea(idea.id).map { "#${it.name}" }
+                    if (tags.isNotEmpty()) {
+                        appendLine("Теги: ${tags.joinToString(" ")}")
+                    }
+                    ideaLinkDao.listForIdea(idea.id).forEach { link ->
+                        appendLine("- ${link.url}")
+                    }
+                    if (idea.note.isNotBlank()) {
+                        appendLine()
+                        appendLine(idea.note)
+                    }
+                    appendLine()
+                }
+            }
+            val out = context.contentResolver.openOutputStream(uri)
+                ?: throw IOException("Не удалось открыть файл для записи")
+            out.use { it.write(text.toByteArray(Charsets.UTF_8)) }
+            ideas.size
+        }
+
     private fun readEntries(uri: Uri): Map<String, ByteArray> {
         val input = context.contentResolver.openInputStream(uri)
             ?: throw IOException("Не удалось открыть файл")

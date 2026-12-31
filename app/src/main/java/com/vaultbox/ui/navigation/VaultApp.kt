@@ -33,6 +33,7 @@ import com.vaultbox.R
 import com.vaultbox.data.backup.BackupService
 import com.vaultbox.data.repository.IdeaRepository
 import com.vaultbox.data.repository.ProjectRepository
+import com.vaultbox.domain.model.SystemIds
 import com.vaultbox.ui.feed.FeedScreen
 import com.vaultbox.ui.idea.IdeaEditScreen
 import com.vaultbox.ui.projects.ProjectDetailScreen
@@ -58,7 +59,7 @@ sealed interface Screen {
     data object Trash : Screen
 }
 
-private const val RECENT_LIMIT = 200
+private const val RECENT_LIMIT = 5000
 
 @Composable
 fun VaultApp(
@@ -75,6 +76,8 @@ fun VaultApp(
         .collectAsStateWithLifecycle(initialValue = emptyList())
     val projects by projectRepository.observeActive()
         .collectAsStateWithLifecycle(initialValue = emptyList())
+    val searchExtras by ideaRepository.observeSearchExtras()
+        .collectAsStateWithLifecycle(initialValue = emptyMap())
     val inboxName = stringResource(R.string.inbox_title)
     val duplicateText = stringResource(R.string.project_exists)
 
@@ -113,10 +116,18 @@ fun VaultApp(
                     when (tab) {
                         MainTab.FEED -> FeedScreen(
                             ideas = ideas,
+                            searchExtras = searchExtras,
                             onIdeaClick = { idea ->
                                 screen = Screen.IdeaEdit(
                                     ideaId = idea.id,
                                     projectId = idea.projectId,
+                                    fromProjectId = null,
+                                )
+                            },
+                            onAddIdea = {
+                                screen = Screen.IdeaEdit(
+                                    ideaId = null,
+                                    projectId = SystemIds.INBOX_PROJECT_ID,
                                     fromProjectId = null,
                                 )
                             },
@@ -130,6 +141,11 @@ fun VaultApp(
                             projects = projects,
                             onProjectClick = { project ->
                                 screen = Screen.ProjectDetail(project.id)
+                            },
+                            onTogglePin = { project ->
+                                scope.launch {
+                                    projectRepository.setProjectPinned(project.id, !project.isPinned)
+                                }
                             },
                             onCreate = { name ->
                                 scope.launch {
@@ -158,6 +174,7 @@ fun VaultApp(
                 projectId = current.projectId,
                 projectName = projectName,
                 ideaRepository = ideaRepository,
+                backupService = backupService,
                 onBack = { screen = Screen.Tabs },
                 onIdeaClick = { idea ->
                     screen = Screen.IdeaEdit(

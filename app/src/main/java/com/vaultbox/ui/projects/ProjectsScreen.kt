@@ -42,6 +42,7 @@ fun ProjectsScreen(
     projects: List<ProjectEntity>,
     onProjectClick: (ProjectEntity) -> Unit,
     onCreate: (String) -> Unit,
+    onTogglePin: (ProjectEntity) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     var showCreate by rememberSaveable { mutableStateOf(false) }
@@ -89,19 +90,27 @@ fun ProjectsScreen(
                 onClick = { showCreate = true },
                 modifier = Modifier
                     .fillMaxWidth()
-                    .heightIn(min = 48.dp),
+                    .heightIn(min = 52.dp),
             ) {
                 Text(stringResource(R.string.project_create))
             }
         }
         items(projects, key = { it.id }) { project ->
-            ProjectRow(project = project, onClick = { onProjectClick(project) })
+            ProjectRow(
+                project = project,
+                onClick = { onProjectClick(project) },
+                onTogglePin = { onTogglePin(project) },
+            )
         }
     }
 }
 
 @Composable
-private fun ProjectRow(project: ProjectEntity, onClick: () -> Unit) {
+private fun ProjectRow(
+    project: ProjectEntity,
+    onClick: () -> Unit,
+    onTogglePin: () -> Unit,
+) {
     Surface(
         onClick = onClick,
         modifier = Modifier.fillMaxWidth(),
@@ -110,7 +119,7 @@ private fun ProjectRow(project: ProjectEntity, onClick: () -> Unit) {
         border = BorderStroke(1.dp, VaultColors.BorderSubtle),
     ) {
         Row(
-            modifier = Modifier.padding(16.dp),
+            modifier = Modifier.padding(start = 16.dp, top = 8.dp, end = 8.dp, bottom = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Box(
@@ -123,7 +132,13 @@ private fun ProjectRow(project: ProjectEntity, onClick: () -> Unit) {
                 text = if (project.isSystem) stringResource(R.string.inbox_title) else project.name,
                 style = MaterialTheme.typography.titleSmall,
                 color = VaultColors.TextPrimary,
+                modifier = Modifier.weight(1f),
             )
+            if (!project.isSystem) {
+                TextButton(onClick = onTogglePin) {
+                    Text(stringResource(if (project.isPinned) R.string.unpin else R.string.pin))
+                }
+            }
         }
     }
 }

@@ -188,7 +188,7 @@ fun BuildTzScreen(
             enabled = selectedIds.isNotEmpty(),
             modifier = Modifier
                 .fillMaxWidth()
-                .heightIn(min = 48.dp),
+                .heightIn(min = 52.dp),
         ) {
             Text(stringResource(R.string.build_generate))
         }
@@ -215,7 +215,7 @@ fun BuildTzScreen(
                     onClick = { copyPrompt() },
                     modifier = Modifier
                         .weight(1f)
-                        .heightIn(min = 48.dp),
+                        .heightIn(min = 52.dp),
                 ) {
                     Text(stringResource(R.string.build_copy))
                 }
@@ -223,7 +223,7 @@ fun BuildTzScreen(
                     onClick = { sharePrompt() },
                     modifier = Modifier
                         .weight(1f)
-                        .heightIn(min = 48.dp),
+                        .heightIn(min = 52.dp),
                 ) {
                     Text(stringResource(R.string.build_share))
                 }

@@ -1,6 +1,7 @@
 package com.vaultbox.ui.video
 
 import android.content.ActivityNotFoundException
+import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
@@ -29,6 +30,7 @@ import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -82,10 +84,13 @@ fun VideoScreen(
     val invalidText = stringResource(R.string.link_invalid)
     val unknownIdea = stringResource(R.string.video_idea_unknown)
     val openFailed = stringResource(R.string.open_failed)
+    val emptyClipText = stringResource(R.string.clipboard_empty)
 
     val videoLinks by ideaRepository.observeVideoLinks()
         .collectAsStateWithLifecycle(initialValue = emptyList())
-    val ideaById = remember(ideas) { ideas.associateBy { it.id } }
+    val allIdeas by ideaRepository.observeActive()
+        .collectAsStateWithLifecycle(initialValue = emptyList())
+    val ideaById = remember(allIdeas) { allIdeas.associateBy { it.id } }
 
     var folderId by rememberSaveable { mutableStateOf(ALL_FOLDERS) }
     val visible = videoLinks.filter { link ->
@@ -96,6 +101,22 @@ fun VideoScreen(
     var input by rememberSaveable { mutableStateOf("") }
     var inputError by rememberSaveable { mutableStateOf(false) }
     var targetId by rememberSaveable { mutableStateOf(NEW_TARGET) }
+
+    fun pasteFromClipboard() {
+        val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+        val text = clipboard.primaryClip
+            ?.takeIf { it.itemCount > 0 }
+            ?.getItemAt(0)
+            ?.coerceToText(context)
+            ?.toString()
+            ?.trim()
+        if (text.isNullOrEmpty()) {
+            Toast.makeText(context, emptyClipText, Toast.LENGTH_SHORT).show()
+        } else {
+            input = text
+            inputError = false
+        }
+    }
 
     fun addVideo() {
         val raw = input.trim()
@@ -166,7 +187,7 @@ fun VideoScreen(
                 onClick = { showAdd = !showAdd },
                 modifier = Modifier
                     .fillMaxWidth()
-                    .heightIn(min = 48.dp),
+                    .heightIn(min = 52.dp),
             ) {
                 Text(stringResource(R.string.video_add))
             }
@@ -226,11 +247,19 @@ fun VideoScreen(
                             }
                         }
 
+                        OutlinedButton(
+                            onClick = { pasteFromClipboard() },
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .heightIn(min = 52.dp),
+                        ) {
+                            Text(stringResource(R.string.clipboard_paste))
+                        }
                         Button(
                             onClick = { addVideo() },
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .heightIn(min = 48.dp),
+                                .heightIn(min = 52.dp),
                         ) {
                             Text(stringResource(R.string.save))
                         }
@@ -343,13 +372,13 @@ private fun VideoItem(
                     onClick = onOpen,
                     modifier = Modifier
                         .weight(1f)
-                        .heightIn(min = 44.dp),
+                        .heightIn(min = 48.dp),
                 ) {
                     Text(openLabel)
                 }
                 TextButton(
                     onClick = onRefreshCover,
-                    modifier = Modifier.heightIn(min = 44.dp),
+                    modifier = Modifier.heightIn(min = 48.dp),
                 ) {
                     Text(refreshLabel)
                 }

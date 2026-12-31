@@ -28,6 +28,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.vaultbox.R
+import com.vaultbox.data.backup.AutoBackup
 import com.vaultbox.data.backup.BackupService
 import com.vaultbox.data.backup.ImportMode
 import com.vaultbox.ui.theme.VaultColors
@@ -46,6 +47,17 @@ fun SettingsScreen(
     var status by remember { mutableStateOf("") }
     var pendingImport by remember { mutableStateOf<ImportMode?>(null) }
     var confirmReplace by remember { mutableStateOf(false) }
+    var autoFolder by remember { mutableStateOf(AutoBackup.folder(context)) }
+
+    val folderLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.OpenDocumentTree(),
+    ) { uri ->
+        if (uri != null) {
+            AutoBackup.enable(context, uri)
+            autoFolder = AutoBackup.folder(context)
+            status = context.getString(R.string.auto_backup_enabled)
+        }
+    }
 
     val createLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.CreateDocument("application/zip"),
@@ -126,7 +138,7 @@ fun SettingsScreen(
             onClick = { createLauncher.launch("vaultbox-backup.zip") },
             modifier = Modifier
                 .fillMaxWidth()
-                .heightIn(min = 48.dp),
+                .heightIn(min = 52.dp),
         ) {
             Text(stringResource(R.string.backup_export))
         }
@@ -137,7 +149,7 @@ fun SettingsScreen(
             },
             modifier = Modifier
                 .fillMaxWidth()
-                .heightIn(min = 48.dp),
+                .heightIn(min = 52.dp),
         ) {
             Text(stringResource(R.string.backup_import_merge))
         }
@@ -145,7 +157,7 @@ fun SettingsScreen(
             onClick = { confirmReplace = true },
             modifier = Modifier
                 .fillMaxWidth()
-                .heightIn(min = 48.dp),
+                .heightIn(min = 52.dp),
         ) {
             Text(stringResource(R.string.backup_import_replace))
         }
@@ -156,6 +168,38 @@ fun SettingsScreen(
                 style = MaterialTheme.typography.bodyMedium,
                 color = VaultColors.TextSecondary,
             )
+        }
+
+        Text(
+            text = stringResource(R.string.auto_backup_title),
+            style = MaterialTheme.typography.labelLarge,
+            color = VaultColors.TextSecondary,
+        )
+        Text(
+            text = if (autoFolder == null) {
+                stringResource(R.string.auto_backup_off)
+            } else {
+                stringResource(R.string.auto_backup_on)
+            },
+            style = MaterialTheme.typography.bodyMedium,
+            color = VaultColors.TextMuted,
+        )
+        OutlinedButton(
+            onClick = { folderLauncher.launch(null) },
+            modifier = Modifier
+                .fillMaxWidth()
+                .heightIn(min = 52.dp),
+        ) {
+            Text(stringResource(R.string.auto_backup_choose))
+        }
+        if (autoFolder != null) {
+            TextButton(onClick = {
+                AutoBackup.disable(context)
+                autoFolder = null
+                status = context.getString(R.string.auto_backup_disabled)
+            }) {
+                Text(stringResource(R.string.auto_backup_disable))
+            }
         }
 
         Text(

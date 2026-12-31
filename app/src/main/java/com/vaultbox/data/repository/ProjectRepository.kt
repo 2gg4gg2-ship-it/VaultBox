@@ -19,6 +19,10 @@ class ProjectRepository @Inject constructor(
 
     suspend fun getById(id: Long): ProjectEntity? = projectDao.getById(id)
 
+    suspend fun setProjectPinned(id: Long, pinned: Boolean) {
+        projectDao.setPinned(id, pinned)
+    }
+
     /** Создаёт новую папку (проект). Имя должно быть уникальным, иначе бросает исключение. */
     suspend fun create(name: String, colorArgb: Int): Long {
         val now = System.currentTimeMillis()

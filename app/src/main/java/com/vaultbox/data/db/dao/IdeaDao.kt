@@ -19,9 +19,12 @@ interface IdeaDao {
 
     @Query(
         "SELECT * FROM ideas WHERE deletedAt IS NULL AND isArchived = 0 " +
-            "ORDER BY createdAt DESC LIMIT :limit"
+            "ORDER BY isPinned DESC, createdAt DESC LIMIT :limit"
     )
     fun observeRecent(limit: Int): Flow<List<IdeaEntity>>
+
+    @Query("SELECT * FROM ideas WHERE deletedAt IS NULL")
+    fun observeAllActive(): Flow<List<IdeaEntity>>
 
     @Query("SELECT * FROM ideas WHERE deletedAt IS NOT NULL ORDER BY deletedAt DESC")
     fun observeDeleted(): Flow<List<IdeaEntity>>
@@ -33,6 +36,9 @@ interface IdeaDao {
 
     @Query("SELECT * FROM ideas")
     suspend fun listAll(): List<IdeaEntity>
+
+    @Query("SELECT * FROM ideas WHERE projectId = :projectId AND deletedAt IS NULL ORDER BY createdAt ASC")
+    suspend fun listByProject(projectId: Long): List<IdeaEntity>
 
     @Query("SELECT id FROM ideas WHERE uid = :uid LIMIT 1")
     suspend fun idByUid(uid: String): Long?
@@ -48,6 +54,9 @@ interface IdeaDao {
 
     @Update
     suspend fun update(idea: IdeaEntity)
+
+    @Query("UPDATE ideas SET isPinned = :pinned WHERE id = :id")
+    suspend fun setPinned(id: Long, pinned: Boolean): Int
 
     @Query("UPDATE ideas SET thumbnailPath = :path WHERE id = :id AND thumbnailPath IS NULL")
     suspend fun setThumbnailIfMissing(id: Long, path: String): Int

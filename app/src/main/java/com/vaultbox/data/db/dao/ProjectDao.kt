@@ -29,6 +29,9 @@ interface ProjectDao {
     @Query("SELECT * FROM projects WHERE name = :name COLLATE NOCASE LIMIT 1")
     suspend fun findByName(name: String): ProjectEntity?
 
+    @Query("UPDATE projects SET isPinned = :pinned WHERE id = :id")
+    suspend fun setPinned(id: Long, pinned: Boolean): Int
+
     @Insert(onConflict = OnConflictStrategy.ABORT)
     suspend fun insert(project: ProjectEntity): Long
 

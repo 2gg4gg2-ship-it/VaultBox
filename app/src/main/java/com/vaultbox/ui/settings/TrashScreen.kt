@@ -90,7 +90,7 @@ fun TrashScreen(
                                     onClick = { scope.launch { ideaRepository.restore(idea.id) } },
                                     modifier = Modifier
                                         .weight(1f)
-                                        .heightIn(min = 44.dp),
+                                        .heightIn(min = 48.dp),
                                 ) {
                                     Text(stringResource(R.string.restore))
                                 }
@@ -98,7 +98,7 @@ fun TrashScreen(
                                     onClick = { scope.launch { ideaRepository.deleteForever(idea.id) } },
                                     modifier = Modifier
                                         .weight(1f)
-                                        .heightIn(min = 44.dp),
+                                        .heightIn(min = 48.dp),
                                 ) {
                                     Text(stringResource(R.string.delete_forever))
                                 }
